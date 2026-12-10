@@ -175,15 +175,14 @@ void Detect_TryEmitJockeyMeleeSkeet(SkillsDeathObservation observation, int vict
 	char weapon[64];
 	strcopy(weapon, sizeof(weapon), observation.weapon);
 	Skills_Debug(PlayerSkillsDebug_Detect,
-		"Jockey melee-skeet check. jockey=%d attacker=%d weapon=%s leaping=%d airborne=%d active=%d quality_window=%d damage=%d",
+		"Jockey melee-skeet check. jockey=%d attacker=%d weapon=%s leaping=%d airborne=%d active=%d quality_window=%d",
 		victim,
 		attacker,
 		weapon,
 		Detect_IsJockeyEffectivelyLeaping(victim) ? 1 : 0,
 		Detect_IsJockeyAirborneForSkeet(victim) ? 1 : 0,
 		Detect_IsJockeySkeetWindowActive(victim) ? 1 : 0,
-		g_DetectSkeetQualityWindow[victim].active ? 1 : 0,
-		observation.damage);
+		g_DetectSkeetQualityWindow[victim].active ? 1 : 0);
 	Detect_LogJockeyLeapState(victim, "melee_check");
 	if ((Detect_IsJockeySkeetWindowActive(victim) || Detect_DidJockeyDieAirborneForSkeet(victim)) && Detect_IsSkeetWeaponMelee(weapon))
 	{

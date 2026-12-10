@@ -37,7 +37,7 @@ void Detect_HandlePlayerHurt(SkillsDamageObservation observation)
 
 	if (damage > 0 && IsValidSurvivor(victim) && IsValidZombieClass(attacker, L4D2ZombieClass_Charger))
 	{
-		Detect_RecordChargerClawHitFromDamage(victim, attacker, observation.entityId, float(damage), damageType, weaponId);
+		Detect_RecordChargerClawHitFromDamage(victim, attacker, damage, damageType, weaponId);
 	}
 
 	if (IsValidSurvivor(victim) && g_DetectChargeVictim[victim].charger > 0 && damage > 0)

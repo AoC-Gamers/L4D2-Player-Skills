@@ -99,7 +99,8 @@ void Detect_OnEntityCreated(int entity, const char[] classname)
 
 void Detect_OnGrabWithTonguePost(int victim, int attacker)
 {
-	if (!Skills_IsEnabled() || !IsValidSurvivor(victim) || !IsValidZombieClass(attacker, L4D2ZombieClass_Smoker))
+	if (!Skills_IsEnabled() || !IsValidSurvivor(victim) || !IsValidZombieClass(attacker, L4D2ZombieClass_Smoker)
+		|| L4D_GetVictimSmoker(attacker) != victim)
 	{
 		return;
 	}
@@ -122,73 +123,65 @@ void Detect_OnGrabWithTonguePost(int victim, int attacker)
 	}
 }
 
-void Detect_OnPouncedOnSurvivorPost(int victim, int attacker)
+void Detect_EventLungePounce(Event event)
 {
+	int attacker = GetClientOfUserId(event.GetInt("userid"));
+	int victimUserid = event.GetInt("victim");
+	int victim = GetClientOfUserId(victimUserid);
 	if (!Skills_IsEnabled() || !IsValidZombieClass(attacker, L4D2ZombieClass_Hunter) || !IsValidSurvivor(victim))
 	{
 		return;
 	}
 
-	Detect_SetPinState(attacker, victim, L4D2ZombieClass_Hunter, -1.0, -1.0);
-
-	if (Skills_IsDebugEnabled(PlayerSkillsDebug_Detect))
-	{
-		Skills_Debug(PlayerSkillsDebug_Detect,
-			"SpecialClear lunge_pounce hook. hunter=%d victim=%d",
-			attacker,
-			victim);
-	}
-
+	// The installed game can apply impact damage before firing lunge_pounce.
+	bool incapped = g_DetectLeap[attacker].pounceVictimUserid == victimUserid
+		? g_DetectLeap[attacker].victimWasIncapped : L4D_IsPlayerIncapacitated(victim);
+	bool hasOrigin = g_DetectLeap[attacker].originSet;
 	float height = Detect_GetLeapHeight(attacker, victim);
-	float threshold = g_cvHunterHighPounceHeight != null ? g_cvHunterHighPounceHeight.FloatValue : L4D2_SKILLS_DEFAULT_HUNTER_HIGH_POUNCE_HEIGHT;
-	float distance = Detect_GetLeapDistance(attacker, victim);
-	float calculatedDamage = Detect_CalculateHunterPounceDamage(distance);
-	bool incapped = L4D_IsPlayerIncapacitated(victim);
-	if (incapped)
-	{
-		if (height >= threshold)
-		{
-			Announce_HunterIncapPounce(attacker, victim, RoundToFloor(calculatedDamage), height);
-		}
-		Detect_SetHunterPouncing(attacker, false);
-		g_DetectLeap[attacker].Reset();
-		return;
-	}
-	bool reportedHigh = height >= threshold;
-
-	if (reportedHigh)
-	{
-		int eventId = Skills_CreateEvent(L4D2Skill_HunterHighPounce);
-		int eventIndex = Skills_GetEventIndex(eventId);
-		if (eventIndex != -1)
-		{
-			g_SkillEvents[eventIndex].actor.Capture(attacker);
-			g_SkillEvents[eventIndex].victim.Capture(victim);
-			g_SkillEvents[eventIndex].damageScope = L4D2SkillDamageScope_SkillWindow;
-			g_SkillEvents[eventIndex].damage = RoundToFloor(calculatedDamage);
-			g_SkillEvents[eventIndex].actorDamage = g_SkillEvents[eventIndex].damage;
-			g_SkillEvents[eventIndex].calculatedDamage = calculatedDamage;
-			g_SkillEvents[eventIndex].distance = distance;
-			g_SkillEvents[eventIndex].height = height;
-			g_SkillEvents[eventIndex].reportedHigh = true;
-			g_SkillEvents[eventIndex].incapped = incapped;
-			Detect_AttachPinnedInfectedAssistToEvent(eventIndex, attacker, victim);
-
-			Action result = API_FireSkillDetected(eventId, L4D2Skill_HunterHighPounce);
-			if (result < Plugin_Handled)
-			{
-				Announce_Skill(eventId);
-			}
-		}
-	}
+	float calculatedDamage = Detect_CalculateHunterPounceDamage(Detect_GetLeapDistance(attacker, victim));
+	int impactDamage = event.GetInt("damage");
+	int distance = event.GetInt("distance");
 
 	Detect_SetHunterPouncing(attacker, false);
 	g_DetectLeap[attacker].Reset();
+	if (!hasOrigin || height < Skills_GetHunterHighPounceHeightThreshold())
+	{
+		return;
+	}
+	if (incapped)
+	{
+		Announce_HunterIncapPounce(attacker, victim, impactDamage, height);
+		return;
+	}
+
+	int eventId = Skills_CreateEvent(L4D2Skill_HunterHighPounce);
+	int eventIndex = Skills_GetEventIndex(eventId);
+	if (eventIndex != -1)
+	{
+		g_SkillEvents[eventIndex].actor.Capture(attacker);
+		g_SkillEvents[eventIndex].victim.Capture(victim);
+		g_SkillEvents[eventIndex].damageScope = L4D2SkillDamageScope_SkillWindow;
+		g_SkillEvents[eventIndex].damage = impactDamage;
+		g_SkillEvents[eventIndex].actorDamage = g_SkillEvents[eventIndex].damage;
+		g_SkillEvents[eventIndex].calculatedDamage = calculatedDamage;
+		g_SkillEvents[eventIndex].distance = float(distance);
+		g_SkillEvents[eventIndex].height = height;
+		g_SkillEvents[eventIndex].reportedHigh = true;
+		g_SkillEvents[eventIndex].incapped = incapped;
+		Detect_AttachPinnedInfectedAssistToEvent(eventIndex, attacker, victim);
+
+		Action result = API_FireSkillDetected(eventId, L4D2Skill_HunterHighPounce);
+		if (result < Plugin_Handled)
+		{
+			Announce_Skill(eventId);
+		}
+	}
 }
 
 void Detect_OnJockeyRidePost(int victim, int attacker)
 {
-	if (!Skills_IsEnabled() || !IsValidZombieClass(attacker, L4D2ZombieClass_Jockey) || !IsValidSurvivor(victim))
+	if (!Skills_IsEnabled() || !IsValidZombieClass(attacker, L4D2ZombieClass_Jockey) || !IsValidSurvivor(victim)
+		|| L4D_GetVictimJockey(attacker) != victim)
 	{
 		return;
 	}
@@ -206,7 +199,8 @@ void Detect_OnJockeyRidePost(int victim, int attacker)
 
 void Detect_OnStartCarryingVictimPost(int victim, int attacker)
 {
-	if (!Skills_IsEnabled() || !IsValidZombieClass(attacker, L4D2ZombieClass_Charger) || !IsValidSurvivor(victim))
+	if (!Skills_IsEnabled() || !IsValidZombieClass(attacker, L4D2ZombieClass_Charger) || !IsValidSurvivor(victim)
+		|| L4D_GetVictimCarry(attacker) != victim)
 	{
 		return;
 	}
@@ -293,8 +287,9 @@ void Detect_EventPlayerLedgeGrab(Event event)
 		return;
 	}
 
-	int attacker = GetClientOfUserId(event.GetInt("attacker"));
-	if (!IsValidInfected(attacker))
+	int causerUserid = event.GetInt("causer");
+	int attacker = GetClientOfUserId(causerUserid);
+	if (causerUserid == 0)
 	{
 		attacker = Detect_GetCurrentPinnedAttacker(victim);
 		if (!IsValidInfected(attacker))
@@ -303,11 +298,18 @@ void Detect_EventPlayerLedgeGrab(Event event)
 		}
 	}
 
-	if (g_DetectChargeVictim[victim].charger > 0)
+	int charger = g_DetectChargeVictim[victim].charger;
+	if (charger > 0 && (charger == attacker || (causerUserid == 0 && !IsValidInfected(attacker))))
 	{
 		g_DetectChargeVictim[victim].flags |= DCFLAG_LEDGE;
 		Detect_EmitChargerLedgeHang(victim);
 		return;
+	}
+
+	if (charger > 0)
+	{
+		// This ledge belongs to someone else. Later incap hooks carry no ledge causer.
+		Detect_ResetChargeTrack(victim);
 	}
 
 	if (IsValidZombieClass(attacker, L4D2ZombieClass_Smoker))
@@ -352,7 +354,6 @@ void Detect_OnIncapacitatedPost(int client, int attacker, int damagetype)
 	if (L4D_IsPlayerHangingFromLedge(client))
 	{
 		g_DetectChargeVictim[client].flags |= DCFLAG_LEDGE;
-		Detect_EmitChargerLedgeHang(client);
 	}
 	Detect_TryEmitPendingChargerDeathSetup(client);
 }
@@ -370,13 +371,18 @@ void Detect_EventPlayerIncapacitatedStart(Event event)
 		return;
 	}
 
+	int attackerUserid = event.GetInt("attacker");
+	if (attackerUserid != 0 && GetClientOfUserId(attackerUserid) != g_DetectChargeVictim[victim].charger)
+	{
+		return;
+	}
+
 	g_DetectChargeVictim[victim].flags |= DCFLAG_INCAP;
 	g_DetectChargeVictim[victim].incapTime = GetGameTime();
 
 	if (L4D_IsPlayerHangingFromLedge(victim))
 	{
 		g_DetectChargeVictim[victim].flags |= DCFLAG_LEDGE;
-		Detect_EmitChargerLedgeHang(victim);
 	}
 	Detect_TryEmitPendingChargerDeathSetup(victim);
 }
@@ -503,17 +509,11 @@ void Detect_EventChargerPummelStart(Event event)
 
 void Detect_EventChargerPummelEnd(Event event)
 {
-	int eventRef = view_as<int>(event);
-	if (!Skills_IsEnabled())
-	{
-		return;
-	}
-
-	if (Skills_IsDebugEnabled(PlayerSkillsDebug_Detect))
+	if (Skills_IsEnabled() && Skills_IsDebugEnabled(PlayerSkillsDebug_Detect))
 	{
 		Skills_Debug(PlayerSkillsDebug_Detect,
-			"SpecialClear charger_pummel_end event. eventref=%d",
-			eventRef);
+			"SpecialClear charger_pummel_end event. charger_userid=%d victim_userid=%d rescuer_userid=%d",
+			event.GetInt("userid"), event.GetInt("victim"), event.GetInt("rescuer"));
 	}
 }
 
@@ -913,14 +913,12 @@ void Detect_CaptureDamageObservation(Event event, SkillsDamageObservation observ
 	observation.hitgroup = event.GetInt("hitgroup");
 	event.GetString("weapon", observation.weapon, sizeof(observation.weapon));
 	observation.weaponId = Skills_GetWeaponIdFromEventName(observation.weapon);
-	observation.entityId = event.GetInt("entityid");
 }
 
 void Detect_CaptureDeathObservation(Event event, SkillsDeathObservation observation)
 {
 	observation.victim = GetClientOfUserId(event.GetInt("userid"));
 	observation.attacker = GetClientOfUserId(event.GetInt("attacker"));
-	observation.damage = event.GetInt("dmg_health");
 	event.GetString("weapon", observation.weapon, sizeof(observation.weapon));
 	observation.headshot = event.GetBool("headshot");
 }

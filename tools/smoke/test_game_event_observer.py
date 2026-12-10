@@ -70,6 +70,16 @@ class GameEventObserverGeneratorTests(unittest.TestCase):
                     self.assertTrue(field["is_userid"])
         self.assertTrue(userid_fields)
 
+    def test_ledge_and_pummel_actor_fields_are_userids(self) -> None:
+        events = {event["name"]: event["fields"] for event in self.catalog}
+        for name, keys in {
+            "player_ledge_grab": {"userid", "causer"},
+            "charger_pummel_end": {"userid", "victim", "rescuer"},
+        }.items():
+            with self.subTest(event=name):
+                self.assertEqual({field["key"] for field in events[name]}, keys)
+                self.assertTrue(all(field["type"] == "short" and field["is_userid"] for field in events[name]))
+
     def test_entity_indices_are_never_resolved_as_userids(self) -> None:
         for event_name in ['player_death', 'player_hurt', 'player_hurt_concise']:
             event = next(item for item in self.catalog if item['name'] == event_name)
@@ -82,8 +92,8 @@ class GameEventObserverGeneratorTests(unittest.TestCase):
     def test_current_plugin_hooks_are_covered(self) -> None:
         source = PLUGIN_SOURCE.read_text(encoding="utf-8")
         hook_names = re.findall(r'\bHookEvent\s*\(\s*"([^"]+)"', source)
-        self.assertEqual(len(hook_names), 38)
-        self.assertEqual(len(set(hook_names)), 38)
+        self.assertEqual(len(hook_names), 39)
+        self.assertEqual(len(set(hook_names)), 39)
         observer_names = {event["name"] for event in self.catalog}
         self.assertLessEqual(set(hook_names), observer_names)
 

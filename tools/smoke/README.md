@@ -72,7 +72,7 @@ la ausencia de esos registros exige tratar la captura como incompleta.
 - Se intentan hooks PRE y POST de los **301 nombres del catálogo**, más
   `player_spawn` como suplemento con `userid`: **302 nombres**. Incluye
   `player_death` y `boomer_exploded`. El suplemento no pretende declarar el schema
-  completo de `player_spawn`. Los 38 eventos actualmente usados por Skills quedan
+  completo de `player_spawn`. Los 39 eventos actualmente usados por Skills quedan
   cubiertos por esos nombres.
 - La cabecera registra `coverage` por nombre y éxito PRE/POST de `HookEventEx`.
   Un hook fallido es cobertura ausente, nunca “evento que no ocurrió”. Archivar
@@ -141,9 +141,9 @@ los nombres se reservan sin reutilizar archivos anteriores, incluso tras reload.
 
 | Log | Cobertura preparada | Valores observados |
 |---|---|---|
-| engine | 301 eventos del JSON + player_spawn; cubre los 38 nombres usados por Skills | PRE/POST y cada argumento tipado del catálogo, flags de broadcast, referencias crudas y resueltas |
+| engine | 301 eventos del JSON + player_spawn; cubre los 39 nombres usados por Skills | PRE/POST y cada argumento tipado del catálogo, flags de broadcast, referencias crudas y resueltas |
 | sdkhooks | Los cinco tipos usados por Skills: OnTakeDamage, OnTakeDamagePost, TraceAttack, Touch y Spawn | Argumentos de daño, atacantes/inflictor/weapon, force/position, hitbox/hitgroup/ammotype cuando la firma los ofrece; Action propio en callbacks Action |
-| left4dhooks | Los 26 forwards actualmente consumidos por Skills | Todos los argumentos de sus firmas, incluidos vectores y bools; Action propio cuando existe y fases Post/PostHandled conservadas |
+| left4dhooks | Los 28 forwards actualmente consumidos por Skills | Todos los argumentos de sus firmas, incluidos vectores y bools; Action propio cuando existe y fases Post/PostHandled conservadas |
 
 Los forwards SDKHooks `OnEntityCreated`/`OnEntityDestroyed` se registran en su
 log, conservando el argumento crudo (index o referencia) y su resolución segura.
@@ -184,7 +184,7 @@ Durante captura activa, después de configs, se puede ejecutar:
 sm_skills_smoke_sources_sample
 ```
 
-El log Left4DHooks registra muestras manuales para las **18 funciones L4D*** que
+El log Left4DHooks registra muestras manuales para las **22 funciones L4D*** que
 usa Skills, distinguiendo natives del proveedor de stocks del include (muchos
 stocks leen sendprops directamente). Las lecturas por cliente recorren todos los
 clientes presentes y validan equipo, props y clase cuando hace falta; las lecturas

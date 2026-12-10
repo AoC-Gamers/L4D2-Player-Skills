@@ -1,11 +1,11 @@
 // Timers retain connection identity, life and round generation, never a naked client slot.
 // TIMER_DATA_HNDL_CLOSE owns the pack even for repeating timers or map cancellation.
-void Detect_QueueClientTimer(float interval, Timer callback, int userid, int flags, int eventId = 0)
+Handle Detect_QueueClientTimer(float interval, Timer callback, int userid, int flags, int eventId = 0)
 {
 	int client = GetClientOfUserId(userid);
 	if (!IsValidClient(client))
 	{
-		return;
+		return null;
 	}
 
 	DataPack pack = new DataPack();
@@ -13,7 +13,7 @@ void Detect_QueueClientTimer(float interval, Timer callback, int userid, int fla
 	pack.WriteCell(userid);
 	pack.WriteCell(g_iDetectClientLifeGeneration[client]);
 	pack.WriteCell(eventId);
-	CreateTimer(interval, callback, pack, flags | TIMER_DATA_HNDL_CLOSE);
+	return CreateTimer(interval, callback, pack, flags | TIMER_DATA_HNDL_CLOSE);
 }
 
 int Detect_ReadDeferredClientUserId(DataPack pack)

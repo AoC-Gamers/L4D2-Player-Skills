@@ -35,6 +35,62 @@ includes privados están bajo `addons/sourcemod/scripting/l4d2_player_skills/`.
 | Consultas y presentación | `queries.sp`, `announce.sp` | Consultas/ranking separados del formato, routing y rendering de chat/console/tablas. |
 | API | `api.sp`, `api_natives.sp`, `publication.sp`, `summaries.sp` | Mapping/serialización, recepción de natives, dispatch inmediato de forwards y construcción/finalización de snapshots. |
 
+## Contratos de eventos del motor
+
+Los callbacks de ronda entregan a lifecycle una señal tipada. Los que leen
+campos usan `EventHookMode_Post`. `scavenge_round_start` aporta `round` y
+`firsthalf`. `scavenge_round_finished` se procesa por su nombre y puede llegar
+con un handle nulo. [Emisión de Scavenge](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/director_scavenge.cpp#L650-L656)
+
+En `player_ledge_grab`, `causer` es el userid opcional del jugador que causó
+la caída. En `boomer_exploded`, `attacker` identifica al responsable de la
+explosión. Para el headshot de un Pop, el detector usa la muerte pendiente
+del mismo atacante si ya llegó, o el último impacto de un arma de disparo
+registrado contra ese Boomer. [Caída de cornisa](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L18005-L18017) · [Explosión del Boomer](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L7302-L7309)
+
+El catálogo incluye los tres userids de `charger_pummel_end`. Un `rescuer`
+de cero indica que el evento no identificó a un rescatador. Los tipos se
+contrastaron con `resource/modevents.res` del build de Steam 26770911.
+[Fin del pummel](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L14100-L14107)
+
+### Cómo se combinan los eventos y Left4DHooks
+
+Una habilidad puede necesitar datos de distintos momentos de la misma jugada.
+En un pounce, Left4DHooks permite observar a la víctima antes del impacto,
+el evento confirma el contacto y aporta su daño, y el post permite consultar
+si el Hunter sigue sujetándola. El detector reúne esos datos y decide una sola
+vez si corresponde emitir el forward de la habilidad.
+
+| Habilidad | Qué aporta el evento | Qué aporta Left4DHooks | Cuándo se publica |
+|---|---|---|---|
+| HunterHighPounce | `player_jump_apex` da el punto para medir la altura. `lunge_pounce` identifica a ambos jugadores y aporta distancia y daño del impacto. | El pre guarda si esa víctima ya estaba incapacitada. El post comprueba si el Hunter sigue sujetándola para registrar el pin. | En `lunge_pounce`, si hay altura suficiente y la víctima estaba en pie antes del impacto. |
+| Cornisa de Charger | `player_ledge_grab` identifica al causante cuando el juego lo conoce. | La carga o el impacto previo vinculan al Charger con la víctima. Los hooks de cornisa e incapacidad aportan el estado de la víctima. | En `player_ledge_grab`. Si falta el causante se consulta el pin y luego el seguimiento de carga vigente. |
+| Liberación de Smoker | `choke_stopped` y `tongue_pull_stopped` identifican a los participantes y el tipo de liberación. | El post del agarre comprueba la víctima de la lengua. `L4D_HasReachedSmoker` distingue el arrastre del contacto. | El detector resuelve el clear o el corte usando el tipo de liberación y la ventana de muerte del Smoker. |
+| Salto de Jockey | `jockey_ride` confirma el aterrizaje sobre la víctima y permite evaluar la altura registrada. | El post de Jockey registra a quién sigue montando para atribuir posteriores rescates. | El detector publica el salto alto desde `jockey_ride`. |
+
+### Qué mide cada fuente de daño
+
+| Fuente | Qué se observa | Uso en Skills |
+|---|---|---|
+| Eventos del motor | Cada evento define sus campos. `player_hurt.dmg_health` y `lunge_pounce.damage` se leen como enteros en SourcePawn. | El primero alimenta la contribución de cada atacante durante la vida del infectado especial. El segundo fija `properties.actor_damage` del HighPounce. |
+| Left4DHooks | Los forwards de una acción permiten tomar una muestra antes de que cambie el estado y consultar después la relación entre atacante y víctima. | El Hunter guarda el userid y el estado de incapacidad en el pre. Así puede distinguir a una víctima ya incapacitada de otra que cae por ese impacto. |
+| SDKHooks | `SDKHook_OnTakeDamage` expone el importe de la llamada como `float`, el atacante, la entidad que causa el daño y la máscara del tipo de daño. El pre admite cambios o bloqueo. El post lee el importe de esa llamada tras su ejecución. | Para el skeet de Hunter se guarda la salud previa. El detector redondea el daño del post hacia abajo, limita la contribución a la salud disponible cuando la conoce y conserva el exceso para clasificar el skeet. En una roca del Tank, `SDKHook_TraceAttack` permite atribuir los impactos a sus tiradores. |
+| SDKTools | Una traza geométrica puede identificar la entidad y el grupo de impacto alcanzados por un rayo. | Esa consulta sirve para responder dónde impactó un rayo. Los callbacks de daño que usan los detectores los entrega SDKHooks. |
+
+En una prueba local de HighPounce, la víctima tenía 10 de salud y estaba en pie
+en el pre. SDKHooks observó `25.0` antes y después del daño. Al llegar
+`lunge_pounce`, el evento declaró `25` y la víctima ya tenía 300 de salud de
+incapacitación. Skills publicó `actor_damage=25` y conservó por separado
+`calculated_damage=11.285714`, la estimación por distancia. Restar las dos
+lecturas de salud mezclaría estados de vida distintos.
+[Detección de Hunter](../detection/hunter.md#hunterhighpounce) · [Prueba en SRCDS](../validation/README.md)
+
+Al validar una habilidad, conviene registrar el orden de los callbacks, el tick,
+los participantes y su vida o referencia de entidad. Dos perdigones pueden
+alcanzar a la misma víctima en el mismo tick. La comparación debe seguir el
+impacto o la ventana que usa el detector hasta el campo publicado en KeyValues.
+[Detector de skeet](../../addons/sourcemod/scripting/l4d2_player_skills/detect/hunter.sp) · [Firmas de SDKHooks](https://sm.alliedmods.net/new-api/sdkhooks/SDKHookCB) · [Trazas de SDKTools](https://sm.alliedmods.net/new-api/sdktools_trace)
+
 ## Propiedad de escritura
 
 La siguiente tabla identifica quién decide el valor y lo muta. Los coordinadores

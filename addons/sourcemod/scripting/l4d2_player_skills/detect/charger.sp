@@ -406,7 +406,7 @@ void Detect_RecordChargerClawHit(int charger, int victim, int damage)
 	g_DetectChargerClaw[charger].victimDamage[entry] += damage;
 }
 
-void Detect_RecordChargerClawHitFromDamage(int victim, int attacker, int inflictor, float damage, int damagetype, int weaponId = WEPID_NONE)
+void Detect_RecordChargerClawHitFromDamage(int victim, int attacker, int damage, int damagetype, int weaponId)
 {
 	if (!Skills_IsEnabled()
 		|| !IsValidSurvivor(victim)
@@ -441,11 +441,6 @@ void Detect_RecordChargerClawHitFromDamage(int victim, int attacker, int inflict
 		return;
 	}
 
-	if (inflictor > 0 && inflictor != attacker)
-	{
-		return;
-	}
-
 	bool clawWeapon = weaponId == WEPID_CHARGER_CLAW;
 	bool meleeLikeDamage = (damagetype & DMG_CLUB) != 0 || (damagetype & DMG_SLASH) != 0;
 	if (!clawWeapon && !meleeLikeDamage)
@@ -453,13 +448,7 @@ void Detect_RecordChargerClawHitFromDamage(int victim, int attacker, int inflict
 		return;
 	}
 
-	int appliedDamage = RoundToFloor(damage);
-	if (appliedDamage <= 0)
-	{
-		return;
-	}
-
-	Detect_RecordChargerClawHit(attacker, victim, appliedDamage);
+	Detect_RecordChargerClawHit(attacker, victim, damage);
 }
 
 bool Detect_ShouldAnnounceChargerClawSummary(int charger)
@@ -717,7 +706,7 @@ void Detect_RecordChargeVictim(int charger, int victim, bool wasCarried)
 	}
 	g_DetectChargeVictim[victim].wasCarried = wasCarried;
 	g_DetectChargeVictim[victim].slamResolved = false;
-	g_DetectChargeVictim[victim].setupEmitted = false;
+	g_DetectChargeVictim[victim].setupEventId = 0;
 	g_DetectChargeVictim[victim].startTime = GetGameTime();
 	GetClientAbsOrigin(victim, g_DetectChargeVictim[victim].startOrigin);
 	g_DetectChargeVictim[victim].flags = 0;
@@ -767,7 +756,7 @@ bool Detect_IsChargerDeathSetupEligible(int victim, bool incapped, bool ledgeHan
 
 void Detect_EmitChargerLedgeHang(int victim)
 {
-	if (!IsValidSurvivor(victim) || g_DetectChargeVictim[victim].setupEmitted)
+	if (!IsValidSurvivor(victim) || g_DetectChargeVictim[victim].setupEventId > 0)
 	{
 		return;
 	}
@@ -798,7 +787,7 @@ void Detect_EmitChargerLedgeHang(int victim)
 	g_SkillEvents[eventIndex].ledgeHang = true;
 	g_SkillEvents[eventIndex].height = Detect_GetChargeVerticalDrop(victim);
 
-	g_DetectChargeVictim[victim].setupEmitted = true;
+	g_DetectChargeVictim[victim].setupEventId = eventId;
 
 	Action result = API_FireSkillDetected(eventId, L4D2Skill_ChargerLedgeHang);
 	if (result < Plugin_Handled)
@@ -809,7 +798,7 @@ void Detect_EmitChargerLedgeHang(int victim)
 
 void Detect_EmitChargerDeathSetup(int victim, bool incapped, bool ledgeHang)
 {
-	if (!IsValidSurvivor(victim) || g_DetectChargeVictim[victim].setupEmitted)
+	if (!IsValidSurvivor(victim) || g_DetectChargeVictim[victim].setupEventId > 0)
 	{
 		return;
 	}
@@ -846,13 +835,35 @@ void Detect_EmitChargerDeathSetup(int victim, bool incapped, bool ledgeHang)
 	g_SkillEvents[eventIndex].ledgeHang = ledgeHang;
 	g_SkillEvents[eventIndex].height = Detect_GetChargeVerticalDrop(victim);
 
-	g_DetectChargeVictim[victim].setupEmitted = true;
+	g_DetectChargeVictim[victim].setupEventId = eventId;
+
+	// Incap and slam can both arrive before the victim finishes falling.
+	float delay = startTime + L4D2_SKILLS_CHARGE_INCAP_WINDOW - GetGameTime() + GetTickInterval();
+	g_SkillEvents[eventIndex].pendingChargerIncapAnnounce = true;
+	Detect_QueueClientTimer(delay, Detect_TimerAnnounceChargerIncap, GetClientUserId(victim), TIMER_FLAG_NO_MAPCHANGE, eventId);
 
 	Action result = API_FireSkillDetected(eventId, L4D2Skill_ChargerDeathSetup);
-	if (result < Plugin_Handled)
+	if (result >= Plugin_Handled && g_SkillEvents[eventIndex].id == eventId)
 	{
+		g_SkillEvents[eventIndex].pendingChargerIncapAnnounce = false;
+	}
+}
+
+Action Detect_TimerAnnounceChargerIncap(Handle timer, DataPack pack)
+{
+	if (Detect_ReadDeferredClientUserId(pack) == 0 || !Skills_IsRoundLive())
+	{
+		return Plugin_Stop;
+	}
+
+	int eventId = pack.ReadCell();
+	int eventIndex = Skills_GetEventIndex(eventId);
+	if (eventIndex != -1 && g_SkillEvents[eventIndex].pendingChargerIncapAnnounce)
+	{
+		g_SkillEvents[eventIndex].pendingChargerIncapAnnounce = false;
 		Announce_Skill(eventId);
 	}
+	return Plugin_Stop;
 }
 
 void Detect_TryEmitPendingChargerDeathSetup(int victim)
@@ -862,7 +873,7 @@ void Detect_TryEmitPendingChargerDeathSetup(int victim)
 		return;
 	}
 
-	if (g_DetectChargeVictim[victim].setupEmitted || !IsPlayerAlive(victim))
+	if (g_DetectChargeVictim[victim].setupEventId > 0 || !IsPlayerAlive(victim))
 	{
 		return;
 	}
@@ -991,13 +1002,18 @@ void Detect_CheckChargerInstaKill(SkillsDeathObservation observation, int victim
 		g_SkillEvents[eventIndex].assister = g_SkillEvents[eventIndex].assists[0];
 	}
 
+	int setupIndex = Skills_GetEventIndex(g_DetectChargeVictim[victim].setupEventId);
+	if (setupIndex != -1)
+	{
+		g_SkillEvents[setupIndex].pendingChargerIncapAnnounce = false;
+	}
+	Detect_ResetChargeTrack(victim);
+
 	Action result = API_FireSkillDetected(eventId, L4D2Skill_ChargerInstaKill);
 	if (result < Plugin_Handled)
 	{
 		Announce_Skill(eventId);
 	}
-
-	Detect_ResetChargeTrack(victim);
 }
 
 bool Detect_IsChargerCharging(int charger)

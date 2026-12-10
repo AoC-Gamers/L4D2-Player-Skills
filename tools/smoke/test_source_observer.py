@@ -39,7 +39,9 @@ EXPECTED_LH_CALLBACKS = {
     "L4D_OnSpawnWitch_Post",
     "L4D2_OnSpawnWitchBride_Post",
     "L4D_OnGrabWithTongue_Post",
+    "L4D_OnPouncedOnSurvivor",
     "L4D_OnPouncedOnSurvivor_Post",
+    "L4D_OnPouncedOnSurvivor_PostHandled",
     "L4D2_OnJockeyRide_Post",
     "L4D2_OnStartCarryingVictim_Post",
     "L4D2_OnSlammedSurvivor_Post",
@@ -355,11 +357,15 @@ class SourceObserverTests(unittest.TestCase):
         product_sdk_types = set(inventory["sdkhook_types"])
         product_left4dhooks = set(inventory["left4dhooks_callbacks"])
 
-        self.assertEqual(len(hook_events), 38)
-        self.assertEqual(len(set(hook_events)), 38)
+        self.assertEqual(len(hook_events), 39)
+        self.assertEqual(len(set(hook_events)), 39)
         self.assertEqual(product_sdk_types, EXPECTED_SDK_TYPES)
         self.assertEqual(product_left4dhooks, EXPECTED_LH_CALLBACKS)
-        self.assertEqual(len(product_left4dhooks), 26)
+        samples = (SMOKE / "left4dhooks_samples.sp.inc").read_text(encoding="utf-8")
+        for query in inventory["left4dhooks_queries"]:
+            self.assertIn(f'{query["name"]}(', samples, f'missing manual sample for {query["name"]}')
+
+        self.assertEqual(len(product_left4dhooks), 28)
         self.assertEqual(inventory["state_read_observation"], "manual samples; not interception of reads executed by Skills")
         for hook in hook_events:
             self.assertIn(f'"{hook}"', self.rendered)

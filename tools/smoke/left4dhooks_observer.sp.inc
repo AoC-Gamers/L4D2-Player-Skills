@@ -43,9 +43,25 @@ public void L4D_OnGrabWithTongue_Post(int victim, int attacker)
 	TraceEntityValue(TraceSource_Left4DHooks, seq, "attacker", attacker);
 }
 
+public Action L4D_OnPouncedOnSurvivor(int victim, int attacker)
+{
+	int seq = TraceBegin(TraceSource_Left4DHooks, "L4D_OnPouncedOnSurvivor");
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "victim", victim);
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "attacker", attacker);
+	TraceIntValue(TraceSource_Left4DHooks, seq, "listener_action", Plugin_Continue);
+	return Plugin_Continue;
+}
+
 public void L4D_OnPouncedOnSurvivor_Post(int victim, int attacker)
 {
 	int seq = TraceBegin(TraceSource_Left4DHooks, "L4D_OnPouncedOnSurvivor_Post");
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "victim", victim);
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "attacker", attacker);
+}
+
+public void L4D_OnPouncedOnSurvivor_PostHandled(int victim, int attacker)
+{
+	int seq = TraceBegin(TraceSource_Left4DHooks, "L4D_OnPouncedOnSurvivor_PostHandled");
 	TraceEntityValue(TraceSource_Left4DHooks, seq, "victim", victim);
 	TraceEntityValue(TraceSource_Left4DHooks, seq, "attacker", attacker);
 }

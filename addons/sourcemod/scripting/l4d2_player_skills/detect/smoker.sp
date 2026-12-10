@@ -4,6 +4,7 @@
 #define L4D2_SKILLS_SMOKER_BREAK_SHOT 1
 #define L4D2_SKILLS_SMOKER_BREAK_CUT 2
 #define L4D2_SKILLS_SMOKER_BREAK_CHAINSAW 3
+#define L4D2_SKILLS_DMG_CHAINSAW DMG_DISSOLVE
 
 void Detect_HandleSmokerDeath(SkillsDeathObservation observation, int victim, int attacker, bool shouldEmitSiLifeKill)
 {
@@ -13,13 +14,12 @@ void Detect_HandleSmokerDeath(SkillsDeathObservation observation, int victim, in
 	bool isVictimKiller = IsValidSurvivor(attacker) && (pinvictim == attacker || ownsTrackedVictim);
 	bool emitSpecialClearByKill = false;
 	bool emitSelfClear = false;
-	bool emitDeferredTongueCut = false;
 	bool dragging = g_DetectSmoker[victim].dragging;
 
-	if (isVictimKiller && g_DetectSmoker[victim].pendingTongueCut)
+	if (g_DetectSmoker[victim].pendingReleaseTimer != null)
 	{
-		emitSelfClear = true;
-		emitDeferredTongueCut = !emitSelfClear;
+		emitSelfClear = IsValidSurvivor(attacker)
+			&& g_DetectSmoker[victim].pendingVictimUserid == GetClientUserId(attacker);
 	}
 	else if (isVictimKiller && (g_DetectSmoker[victim].reached || dragging || ownsTrackedVictim))
 	{
@@ -62,11 +62,6 @@ void Detect_HandleSmokerDeath(SkillsDeathObservation observation, int victim, in
 		Detect_EmitSpecialClear(attacker, victim, false, true, observation.headshot);
 		Detect_MarkSiLifeKillSuppressed(victim);
 	}
-	else if (emitDeferredTongueCut)
-	{
-		Detect_EmitSmokerTongueCut(attacker, victim);
-	}
-
 	Detect_ClearPinStateByAttacker(victim);
 	Detect_ResetSmoker(victim);
 	if (shouldEmitSiLifeKill && !g_bDetectSuppressSiLifeKill[victim])
@@ -76,10 +71,14 @@ void Detect_HandleSmokerDeath(SkillsDeathObservation observation, int victim, in
 	Detect_ResetSiLifeKillTrack(victim);
 }
 
-int Detect_ResolveSmokerTongueBreakReason(int stopper, int damageType)
+bool Detect_IsTongueReleaseShove(SkillsTongueRelease release)
 {
-	int activeWeaponId = Skills_GetClientActiveWeaponId(stopper);
-	if (activeWeaponId == view_as<int>(L4D2WeaponId_Chainsaw))
+	return release == SkillsTongueRelease_SmokerShoved || release == SkillsTongueRelease_SurvivorShoved;
+}
+
+int Detect_ResolveSmokerTongueBreakReason(int activeWeaponId, int damageType)
+{
+	if (damageType & L4D2_SKILLS_DMG_CHAINSAW)
 	{
 		return L4D2_SKILLS_SMOKER_BREAK_CHAINSAW;
 	}
@@ -91,6 +90,10 @@ int Detect_ResolveSmokerTongueBreakReason(int stopper, int damageType)
 
 	if (damageType & (DMG_SLASH | DMG_CLUB))
 	{
+		if (activeWeaponId == view_as<int>(L4D2WeaponId_Chainsaw))
+		{
+			return L4D2_SKILLS_SMOKER_BREAK_CHAINSAW;
+		}
 		return L4D2_SKILLS_SMOKER_BREAK_CUT;
 	}
 
@@ -137,14 +140,20 @@ Action Detect_TimerFinalizeSmokerTongueCut(Handle timer, any context)
 	}
 
 	int smoker = GetClientOfUserId(smokerUserId);
-	if (!IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) || !g_DetectSmoker[smoker].pendingTongueCut)
+	if (!IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) || g_DetectSmoker[smoker].pendingReleaseTimer != timer)
 	{
 		return Plugin_Stop;
 	}
 
-	int victim = g_DetectSmoker[smoker].victim;
-	Detect_EmitSmokerTongueCut(victim, smoker, g_DetectSmoker[smoker].pendingTongueCutReason, g_DetectSmoker[smoker].pendingTongueCutWeaponId);
+	int victim = GetClientOfUserId(g_DetectSmoker[smoker].pendingVictimUserid);
+	SkillsTongueRelease release = g_DetectSmoker[smoker].pendingRelease;
+	int reason = g_DetectSmoker[smoker].pendingTongueCutReason;
+	int weaponId = g_DetectSmoker[smoker].pendingTongueCutWeaponId;
 	Detect_ResetSmoker(smoker);
+	if (release == SkillsTongueRelease_TongueHurt || release == SkillsTongueRelease_Unknown)
+	{
+		Detect_EmitSmokerTongueCut(victim, smoker, reason, weaponId);
+	}
 	return Plugin_Stop;
 }
 
@@ -292,7 +301,7 @@ void Detect_EventChokeStopped(Event event)
 	int stopper = GetClientOfUserId(event.GetInt("userid"));
 	int victim = GetClientOfUserId(event.GetInt("victim"));
 	int smoker = GetClientOfUserId(event.GetInt("smoker"));
-	int breakReason = Detect_ResolveSmokerTongueBreakReason(stopper, event.GetInt("damage_type"));
+	SkillsTongueRelease release = view_as<SkillsTongueRelease>(event.GetInt("release_type"));
 	if (!IsValidSurvivor(victim) || !IsValidZombieClass(smoker, L4D2ZombieClass_Smoker))
 	{
 		return;
@@ -321,16 +330,16 @@ void Detect_EventChokeStopped(Event event)
 			g_SkillEvents[eventIndex].zombieClass = L4D2ZombieClass_Smoker;
 			g_SkillEvents[eventIndex].timeA = g_fDetectSpecialClearTimeA[smoker] >= 0.0 ? (now - g_fDetectSpecialClearTimeA[smoker]) : -1.0;
 			g_SkillEvents[eventIndex].timeB = g_fDetectSpecialClearTimeB[smoker] >= 0.0 ? (now - g_fDetectSpecialClearTimeB[smoker]) : -1.0;
-			g_SkillEvents[eventIndex].withShove = false;
-			g_SkillEvents[eventIndex].reason = breakReason;
+			g_SkillEvents[eventIndex].withShove = Detect_IsTongueReleaseShove(release);
 			g_SkillEvents[eventIndex].pinVictim.Capture(victim);
 
 			Skills_Debug(PlayerSkillsDebug_Detect,
-				"SpecialClear emit payload. clearer=%d pinner=%d class=%d pinvictim=%d withShove=0 headshot=%d timeA=%.3f timeB=%.3f source=choke_stopped",
+				"SpecialClear emit payload. clearer=%d pinner=%d class=%d pinvictim=%d release_type=%d headshot=%d timeA=%.3f timeB=%.3f source=choke_stopped",
 				stopper,
 				smoker,
 				L4D2ZombieClass_Smoker,
 				victim,
+				release,
 				g_SkillEvents[eventIndex].headshot ? 1 : 0,
 				g_SkillEvents[eventIndex].timeA,
 				g_SkillEvents[eventIndex].timeB);
@@ -357,23 +366,29 @@ void Detect_EventTonguePullStopped(Event event)
 
 	int stopper = GetClientOfUserId(event.GetInt("userid"));
 	int victim = GetClientOfUserId(event.GetInt("victim"));
-	int breakReason = Detect_ResolveSmokerTongueBreakReason(stopper, event.GetInt("damage_type"));
-	int stopperWeaponId = Skills_GetClientActiveWeaponId(stopper);
 	if (!IsValidSurvivor(victim))
 	{
 		return;
 	}
 
-	int smoker = Detect_FindSmokerByVictim(victim);
-
-	bool hasReachedSmoker = false;
-	if (IsValidZombieClass(smoker, L4D2ZombieClass_Smoker))
+	int smokerUserid = event.GetInt("smoker");
+	int smoker = smokerUserid > 0 ? GetClientOfUserId(smokerUserid) : Detect_FindSmokerByVictim(victim);
+	if (!IsValidZombieClass(smoker, L4D2ZombieClass_Smoker))
 	{
-		hasReachedSmoker = g_DetectSmoker[smoker].reached || L4D_HasReachedSmoker(victim);
-		if (hasReachedSmoker)
-		{
-			g_DetectSmoker[smoker].reached = true;
-		}
+		return;
+	}
+
+	SkillsTongueRelease release = view_as<SkillsTongueRelease>(event.GetInt("release_type"));
+	bool withShove = Detect_IsTongueReleaseShove(release)
+		|| (release == SkillsTongueRelease_Unknown && stopper == victim && g_DetectSmoker[smoker].shoved);
+	int stopperWeaponId = Skills_GetClientActiveWeaponId(stopper);
+	int breakReason = withShove ? L4D2_SKILLS_SMOKER_BREAK_NONE
+		: Detect_ResolveSmokerTongueBreakReason(stopperWeaponId, event.GetInt("damage_type"));
+
+	bool hasReachedSmoker = g_DetectSmoker[smoker].reached || L4D_HasReachedSmoker(victim);
+	if (hasReachedSmoker)
+	{
+		g_DetectSmoker[smoker].reached = true;
 	}
 
 	if (Skills_IsDebugEnabled(PlayerSkillsDebug_Detect))
@@ -384,12 +399,12 @@ void Detect_EventTonguePullStopped(Event event)
 			victim,
 			smoker,
 			hasReachedSmoker ? 1 : 0,
-			IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) && g_DetectSmoker[smoker].shoved ? 1 : 0,
-			IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) ? g_DetectPinRegistry.pinnedVictimByAttacker[smoker] : 0,
+			withShove,
+			g_DetectPinRegistry.pinnedVictimByAttacker[smoker],
 			g_DetectPinRegistry.pinnerByVictim[victim]);
 	}
 
-	if (stopper == victim && IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) && g_DetectSmoker[smoker].shoved)
+	if (stopper == victim && withShove)
 	{
 		int eventId = Skills_CreateEvent(L4D2Skill_SmokerSelfClear);
 		int eventIndex = Skills_GetEventIndex(eventId);
@@ -410,17 +425,20 @@ void Detect_EventTonguePullStopped(Event event)
 			}
 		}
 	}
-	else if (stopper == victim && IsValidZombieClass(smoker, L4D2ZombieClass_Smoker) && !hasReachedSmoker)
+	else if (stopper == victim && !hasReachedSmoker)
 	{
-		g_DetectSmoker[smoker].pendingTongueCut = true;
+		g_DetectSmoker[smoker].victim = victim;
+		g_DetectSmoker[smoker].pendingVictimUserid = GetClientUserId(victim);
+		g_DetectSmoker[smoker].pendingRelease = release;
 		g_DetectSmoker[smoker].pendingTongueCutReason = breakReason;
 		g_DetectSmoker[smoker].pendingTongueCutWeaponId = stopperWeaponId;
 		Detect_ClearPinStateByAttacker(smoker);
 		g_DetectPinRegistry.smokerOwnerByVictim[victim] = 0;
-		Detect_QueueClientTimer(L4D2_SKILLS_SMOKER_TONGUECUT_CONFIRM_TIME, Detect_TimerFinalizeSmokerTongueCut, GetClientUserId(smoker), TIMER_FLAG_NO_MAPCHANGE);
+		g_DetectSmoker[smoker].pendingReleaseTimer = Detect_QueueClientTimer(L4D2_SKILLS_SMOKER_TONGUECUT_CONFIRM_TIME,
+			Detect_TimerFinalizeSmokerTongueCut, GetClientUserId(smoker), TIMER_FLAG_NO_MAPCHANGE);
 		return;
 	}
-	else if (stopper != victim && IsValidSurvivor(stopper) && IsValidZombieClass(smoker, L4D2ZombieClass_Smoker))
+	else if (stopper != victim && IsValidSurvivor(stopper))
 	{
 		float now = GetGameTime();
 		int eventId = Skills_CreateEvent(L4D2Skill_SpecialPinClear);
@@ -432,7 +450,7 @@ void Detect_EventTonguePullStopped(Event event)
 			g_SkillEvents[eventIndex].zombieClass = L4D2ZombieClass_Smoker;
 			g_SkillEvents[eventIndex].timeA = g_fDetectSpecialClearTimeA[smoker] >= 0.0 ? (now - g_fDetectSpecialClearTimeA[smoker]) : -1.0;
 			g_SkillEvents[eventIndex].timeB = g_fDetectSpecialClearTimeB[smoker] >= 0.0 ? (now - g_fDetectSpecialClearTimeB[smoker]) : -1.0;
-			g_SkillEvents[eventIndex].withShove = false;
+			g_SkillEvents[eventIndex].withShove = withShove;
 			g_SkillEvents[eventIndex].reason = breakReason;
 			g_SkillEvents[eventIndex].pinVictim.Capture(victim);
 

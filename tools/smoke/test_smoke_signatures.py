@@ -131,7 +131,7 @@ class Left4DHooksObserverSignatureTests(unittest.TestCase):
         forwards = provider_forwards(product_callbacks)
         handlers = observer_handlers()
 
-        self.assertEqual(len(product_callbacks), 26, "update this gate if the product callback set changes")
+        self.assertEqual(len(product_callbacks), 28, "update this gate if the product callback set changes")
         self.assertEqual(set(handlers), product_callbacks, "observer handlers must cover exactly the current product callbacks")
         self.assertTrue(product_callbacks <= set(forwards), "every product callback must have a provider include forward")
 

@@ -130,6 +130,8 @@ enum struct DetectHopState
  */
 enum struct DetectLeapState
 {
+	int pounceVictimUserid;
+	bool victimWasIncapped;
 	bool originSet;
 	float origin[3];
 
@@ -140,6 +142,8 @@ enum struct DetectLeapState
 	 */
 	void Reset()
 	{
+		this.pounceVictimUserid = 0;
+		this.victimWasIncapped = false;
 		this.originSet = false;
 		this.origin[0] = 0.0;
 		this.origin[1] = 0.0;
@@ -147,16 +151,26 @@ enum struct DetectLeapState
 	}
 }
 
-/**
- * @brief Per-client Smoker control state tied to one victim.
- */
+// TongueReleaseType in the engine's terrorshared.h.
+enum SkillsTongueRelease
+{
+	SkillsTongueRelease_Unknown = 0,
+	SkillsTongueRelease_SmokerShoved,
+	SkillsTongueRelease_SurvivorShoved,
+	SkillsTongueRelease_SmokerHurt,
+	SkillsTongueRelease_TongueHurt
+}
+
+/** Per-client Smoker control state tied to one victim. */
 enum struct DetectSmokerState
 {
 	int victim;
 	bool reached;
 	bool dragging;
 	bool shoved;
-	bool pendingTongueCut;
+	Handle pendingReleaseTimer; // Identity only. The one-shot timer expires on its own.
+	int pendingVictimUserid;
+	SkillsTongueRelease pendingRelease;
 	int pendingTongueCutReason;
 	int pendingTongueCutWeaponId;
 
@@ -171,7 +185,9 @@ enum struct DetectSmokerState
 		this.reached = false;
 		this.dragging = false;
 		this.shoved = false;
-		this.pendingTongueCut = false;
+		this.pendingReleaseTimer = null;
+		this.pendingVictimUserid = 0;
+		this.pendingRelease = SkillsTongueRelease_Unknown;
 		this.pendingTongueCutReason = 0;
 		this.pendingTongueCutWeaponId = WEPID_NONE;
 	}
@@ -214,7 +230,7 @@ enum struct DetectChargeVictimState
 	L4D2PlayerRef assister;
 	bool wasCarried;
 	bool slamResolved;
-	bool setupEmitted;
+	int setupEventId;
 	float startTime;
 	float startOrigin[3];
 	int flags;
@@ -233,7 +249,7 @@ enum struct DetectChargeVictimState
 		this.assister.Reset();
 		this.wasCarried = false;
 		this.slamResolved = false;
-		this.setupEmitted = false;
+		this.setupEventId = 0;
 		this.startTime = 0.0;
 		this.startOrigin[0] = 0.0;
 		this.startOrigin[1] = 0.0;

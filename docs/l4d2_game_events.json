@@ -605,7 +605,7 @@
         {
           "type": "causer",
           "name": "short",
-          "description": "Who caused them to do so (if anyone)"
+          "description": "User ID of the player who caused the ledge grab, when known"
         }
       ]
     },
@@ -5336,7 +5336,23 @@
         "Fires when a charger stops pummeling a survivor.",
         "Killing the charger or survivor being pummeled to death returns rescuer as 0. It only returns rescuer as the survivor's userid when the charger is staggered by a pipe bomb, explosive ammo, propane/oxygen tank. Using Stagger() on the survivor returns rescuer argument as 0. Using Stagger() on the charger returns rescuer argument as the charger's userid."
       ],
-      "arguments": []
+      "arguments": [
+        {
+          "type": "userid",
+          "name": "short",
+          "description": "User ID of the Charger"
+        },
+        {
+          "type": "victim",
+          "name": "short",
+          "description": "User ID of the pummeled survivor"
+        },
+        {
+          "type": "rescuer",
+          "name": "short",
+          "description": "User ID of the rescuer, or 0 when absent"
+        }
+      ]
     },
     {
       "id": 274,
