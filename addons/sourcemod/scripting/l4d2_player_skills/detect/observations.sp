@@ -11,7 +11,6 @@ enum struct SkillsDamageObservation
 	int damage;
 	int damageType;
 	int hitgroup;
-	int entityId;
 	int weaponId;
 	char weapon[32];
 }
@@ -21,7 +20,6 @@ enum struct SkillsDeathObservation
 {
 	int victim;
 	int attacker;
-	int damage;
 	bool headshot;
 	char weapon[64];
 }

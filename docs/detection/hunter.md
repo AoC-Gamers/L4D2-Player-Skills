@@ -243,56 +243,16 @@ flowchart TD
 
 ## HunterHighPounce
 
-### Sources
+### Señales y propiedades
 
-- `player_jump_apex`
-- `L4D_OnPouncedOnSurvivor_Post`
+1. `player_jump_apex` registra la posición del Hunter. El detector mide la altura hasta la víctima.
+2. `L4D_OnPouncedOnSurvivor` guarda el userid de la víctima y si ya estaba incapacitada antes del impacto.
+3. `lunge_pounce` confirma el aterrizaje. Si la altura alcanza el umbral, la skill toma `damage` y `distance` del evento. El aviso y `properties.actor_damage` usan ese daño. `properties.calculated_damage` conserva la estimación geométrica para comparación.
+4. `L4D_OnPouncedOnSurvivor_Post` comprueba la víctima que el Hunter sigue sujetando para el seguimiento de asistencias y rescates. Un intento rechazado por el motor también puede llegar a este post.
 
-### State
+Cuando el golpe incapacita a una víctima que estaba en pie, el salto sigue siendo elegible. Si ya estaba incapacitada en el pre, el detector solo emite el aviso informativo. Para un evento aislado se utiliza el estado de la víctima al recibirlo. Un salto sin posición de ápice se cuenta en Stats y carece de altura confirmada para Skills.
 
-- `g_bDetectLeapOriginSet`
-- `g_fDetectLeapOrigin`
-- `g_iDetectPinnedVictim`
-- `g_iDetectPinnerByVictim`
-- `g_iDetectPinnedClass`
-
-### Emit
-
-Se emite `HunterHighPounce` cuando:
-
-- el `Hunter` conecta el `pounce`,
-- existe origen de salto válido,
-- la víctima no está incapacitada,
-- y la altura supera el umbral configurado.
-
-Si la víctima ya estaba incapacitada:
-
-- no se crea `HunterHighPounce`;
-- no entra a summary ni API como skill;
-- pero puede imprimirse una línea informativa de announce si la altura fue
-  suficiente.
-
-### Properties
-
-- `damage`
-- `calculated_damage`
-- `height`
-- `distance`
-- `reported_high`
-
-### Flow
-
-```mermaid
-flowchart TD
-    A[player_jump_apex] --> B[Store leap origin]
-    B --> C[L4D_OnPouncedOnSurvivor_Post]
-    C --> D[Calculate height and distance]
-    D --> E{Victim incapped}
-    E -->|yes| F[Optional info announce only]
-    E -->|no| G{Height >= threshold}
-    G -->|no| H[Stop]
-    G -->|yes| I[Emit HunterHighPounce]
-```
+El recurso instalado declara `distance` como `long` y `damage` como `short`. La revisión histórica del motor permite localizar las salidas tempranas y la emisión del evento. La versión de SRCDS probada ya había aplicado el daño al entrar en `lunge_pounce`. [Implementación histórica de OnPouncedOnSurvivor](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L13714-L13813)
 
 ### Informational Announce
 

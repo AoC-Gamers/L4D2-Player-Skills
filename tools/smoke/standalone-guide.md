@@ -219,7 +219,7 @@ verdad absoluta. Distinguir dato recibido, lectura de contexto y decisión de Sk
 | Desconexión/slot, referencias expiradas y no-edict | Raw/ref/serial/generación y ausencia de reasociación falsa | Pendiente |
 
 El observador cubre 302 nombres, cinco tipos SDKHook más dos forwards globales,
-26 forwards LH y 18 consultas inventariadas; eso no representa todos los eventos
+28 forwards LH y 22 consultas inventariadas; eso no representa todos los eventos
 posibles ni cada lectura interna de Skills. El JSON original omite player_spawn:
 se añade su userid como suplemento, sin inventar el resto de su schema.
 

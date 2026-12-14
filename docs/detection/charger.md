@@ -207,6 +207,7 @@ Si la ronda deja de estar `live` antes de que resuelvan:
 
 ### Sources
 
+- `player_ledge_grab` identifica a la víctima y, cuando existe, a su causante. Es la única señal que publica esta habilidad.
 - `L4D_OnLedgeGrabbed_Post`
 - `L4D_OnIncapacitated_Post`
 - `player_incapacitated_start`
@@ -215,7 +216,7 @@ Si la ronda deja de estar `live` antes de que resuelvan:
 
 Comparte el tracking de victima de `ChargerInstaKill` y ademas usa:
 
-- `g_bDetectChargeSetupEmitted`
+- `g_DetectChargeVictim[victim].setupEventId`
 
 ### Emit
 
@@ -235,32 +236,36 @@ sin mezclar ese resultado con una muerte ni con un `InstaKill`.
 
 ### Sources
 
-- `L4D_OnLedgeGrabbed_Post`
-- `L4D_OnIncapacitated_Post`
-- `player_incapacitated_start`
+- `L4D2_OnStartCarryingVictim_Post` o `charger_impact` vinculan a la víctima con la carga.
+- `L4D_OnIncapacitated_Post` y `player_incapacitated_start` registran la incapacidad.
+- `L4D2_OnSlammedSurvivor_Post` y `L4D2_OnPummelVictim_Post` aportan el slam o pummel.
+- `L4D_OnLedgeGrabbed_Post` identifica la cornisa. `player_death` permite resolver una instakill.
 
 ### State
 
 Comparte el tracking de víctima de `ChargerInstaKill` y además usa:
 
-- `g_bDetectChargeSetupEmitted`
+- `g_DetectChargeVictim[victim].setupEventId`
 
 ### Emit
 
-Se emite `ChargerDeathSetup` cuando el `Charger` deja a un survivor:
+Cuando coinciden una incapacitación atribuible al Charger, un slam o pummel
+y el descenso mínimo configurado, Skills publica `ChargerDeathSetup`. La
+incapacitación puede ocurrir mientras el Charger corre con el superviviente
+agarrado y ambos siguen cayendo. El slam puede aplicar daño antes de devolver
+el control al plugin. [Implementación del slam en el motor de referencia](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L8724-L8753)
 
-- incapacitado,
+El forward se entrega de inmediato. Para el chat, Skills guarda el ID del
+aviso hasta que vence la ventana de atribución de muerte, 12 segundos desde
+el inicio del seguimiento de esa víctima. Si un `player_death` califica como
+`ChargerInstaKill` de la misma carga, se cancela ese aviso y se anuncia la
+instakill. Si la víctima queda incapacitada, se anuncia la incapacidad una
+sola vez al vencer la ventana. La regla cubre tanto al superviviente
+transportado como al desplazado por un impacto lateral.
 
-sin mezclar ese resultado con una muerte confirmada.
-
-El flujo actual no usa un timer arbitrario para decidirlo.  
-Primero exige que la secuencia haya resuelto físicamente la charge:
-
-- `L4D2_OnSlammedSurvivor_Post`
-- o `L4D2_OnPummelVictim_Post`
-
-Solo después, si la víctima quedó incapacitada y no terminó en `InstaKill`, se
-emite `ChargerDeathSetup`.
+Se respetan el veto `Plugin_Handled`, la máscara de anuncios y el cierre de
+ronda. El aviso diferido pertenece al evento, al userid y a la vida de la
+víctima. [Pruebas con SourceTV](../validation/README.md#avisos-de-caída-del-charger)
 
 ### Properties
 
@@ -282,9 +287,10 @@ flowchart TD
     A[Charge flow active on survivor] --> B[Slam or pummel resolves charge]
     B --> C{Victim incapped and not ledge}
     C -->|no| D[Stop]
-    C -->|yes| E{Already emitted for this victim}
-    E -->|yes| D
-    E -->|no| F[Emit ChargerDeathSetup]
+    C -->|yes| E[Publicar ChargerDeathSetup una vez]
+    E --> F{InstaKill de la misma carga}
+    F -->|Sí| G[Cancelar aviso de incapacidad y anunciar InstaKill]
+    F -->|Sin InstaKill al vencer la ventana| H[Anunciar incapacidad si sigue vigente]
 ```
 
 ## ChargerClawSummary

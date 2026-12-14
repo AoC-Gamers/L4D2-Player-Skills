@@ -217,37 +217,3 @@ stock void Skills_RefreshModeContext()
 
 	Skills_RefreshModeContextLocal();
 }
-
-stock bool Skills_ShouldHandleRoundStartEvent(const char[] eventName)
-{
-	switch (g_Runtime.roundStartSignal)
-	{
-		case PlayerSkillsRoundStartSignal_ScavengeRoundStart:
-		{
-			return StrEqual(eventName, "scavenge_round_start", false);
-		}
-		case PlayerSkillsRoundStartSignal_GenericRoundStart:
-		{
-			return StrEqual(eventName, "round_start", false);
-		}
-	}
-
-	return false;
-}
-
-stock bool Skills_ShouldHandleRoundEndEvent(const char[] eventName)
-{
-	switch (g_Runtime.roundEndSignal)
-	{
-		case PlayerSkillsRoundEndSignal_ScavengeRoundFinished:
-		{
-			return StrEqual(eventName, "scavenge_round_finished", false);
-		}
-		case PlayerSkillsRoundEndSignal_GenericRoundEnd:
-		{
-			return StrEqual(eventName, "round_end", false);
-		}
-	}
-
-	return false;
-}

@@ -271,17 +271,9 @@ void Lifecycle_PlayerStats_OnRoundEnded(int roundId, StatsEndType endType, int e
 	Lifecycle_CloseRound();
 }
 
-void Lifecycle_Event_RoundStart(Event event, const char[] name)
+void Lifecycle_HandleRoundStart(PlayerSkillsRoundStartSignalType signal)
 {
-	char objective[64];
-	event.GetString("objective", objective, sizeof(objective));
-	Skills_Debug(PlayerSkillsDebug_Event, "[%s] timelimit=%d fraglimit=%d objective=%s",
-		name,
-		event.GetInt("timelimit"),
-		event.GetInt("fraglimit"),
-		objective);
-
-	if (!Skills_ShouldHandleRoundStartEvent(name))
+	if (g_Runtime.roundStartSignal != signal)
 	{
 		return;
 	}
@@ -317,12 +309,8 @@ void Lifecycle_BeginRound()
 	}
 }
 
-void Lifecycle_Event_RoundEnd(Event event, const char[] name)
+void Lifecycle_HandleRoundEnd(PlayerSkillsRoundEndSignalType signal)
 {
-	char message[128];
-	event.GetString("message", message, sizeof(message));
-	Skills_Debug(PlayerSkillsDebug_Event, "[%s] winner=%d reason=%d message=%s time=%.1f", name, event.GetInt("winner"), event.GetInt("reason"), message, event.GetFloat("time"));
-
 	if (g_Runtime.baseMode == PlayerSkillsGameMode_Versus)
 	{
 		return;
@@ -333,7 +321,7 @@ void Lifecycle_Event_RoundEnd(Event event, const char[] name)
 		return;
 	}
 
-	if (!Skills_ShouldHandleRoundEndEvent(name))
+	if (g_Runtime.roundEndSignal != signal)
 	{
 		return;
 	}
@@ -351,19 +339,4 @@ void Lifecycle_L4D2_OnEndVersusModeRound_Post()
 	}
 
 	Lifecycle_CloseRound();
-}
-
-void Lifecycle_Event_ScavengeRoundStart(Event event, const char[] name, bool dontBroadcast)
-{
-	Skills_Debug(PlayerSkillsDebug_Event, "[%s] round=%d firsthalf=%d",
-		name,
-		event.GetInt("round"),
-		event.GetBool("firsthalf"));
-	Event_RoundStart(event, name, dontBroadcast);
-}
-
-void Lifecycle_Event_ScavengeRoundFinished(Event event, const char[] name, bool dontBroadcast)
-{
-	Skills_Debug(PlayerSkillsDebug_Event, "[%s]", name);
-	Event_RoundEnd(event, name, dontBroadcast);
 }

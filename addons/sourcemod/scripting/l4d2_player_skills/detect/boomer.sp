@@ -226,7 +226,11 @@ void Detect_EventBoomerExploded(Event event)
 	g_SkillEvents[eventIndex].damageScope = L4D2SkillDamageScope_SkillWindow;
 	g_SkillEvents[eventIndex].shoveCount = g_DetectBoomer[boomer].shoveCount;
 	g_SkillEvents[eventIndex].timeA = timeAlive;
-	g_SkillEvents[eventIndex].headshot = Detect_ResolveHeadshot(boomer, attacker, event.GetBool("headshot"));
+	int killIndex = Skills_GetEventIndex(g_iDetectPendingBoomerKillEvent[boomer]);
+	bool deathHeadshot = killIndex != -1
+		&& g_SkillEvents[killIndex].actor.userid == GetClientUserId(attacker)
+		&& g_SkillEvents[killIndex].headshot;
+	g_SkillEvents[eventIndex].headshot = Detect_ResolveHeadshot(boomer, attacker, deathHeadshot);
 	Detect_WriteSiTrackAssistsToEventAsSkillWindow(eventIndex, boomer, attacker);
 
 	int boomerUserid = GetClientUserId(boomer);

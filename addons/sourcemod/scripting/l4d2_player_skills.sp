@@ -22,9 +22,7 @@
 #define TRANSLATION_FILE "l4d2_player_skills.phrases"
 
 #include "l4d2_player_skills/types.sp"
-
 #include "l4d2_player_skills/state.sp"
-
 #include "l4d2_player_skills/boss_session.sp"
 
 public Plugin myinfo =
@@ -122,14 +120,15 @@ public void OnPluginStart()
 	g_cvVersusJockeyLimit  = FindConVar("z_versus_jockey_limit");
 	g_cvVersusChargerLimit = FindConVar("z_versus_charger_limit");
 
-	HookEvent("round_start", Event_RoundStart, EventHookMode_PostNoCopy);
-	HookEvent("round_end", Event_RoundEnd, EventHookMode_PostNoCopy);
-	HookEvent("scavenge_round_start", Event_ScavengeRoundStart, EventHookMode_PostNoCopy);
+	HookEvent("round_start", Event_RoundStart, EventHookMode_Post);
+	HookEvent("round_end", Event_RoundEnd, EventHookMode_Post);
+	HookEvent("scavenge_round_start", Event_ScavengeRoundStart, EventHookMode_Post);
 	HookEvent("scavenge_round_finished", Event_ScavengeRoundFinished, EventHookMode_PostNoCopy);
 	HookEvent("ability_use", Event_AbilityUse, EventHookMode_Post);
 	HookEvent("weapon_fire", Event_WeaponFire, EventHookMode_Post);
 	HookEvent("player_jump", Event_PlayerJump, EventHookMode_Post);
 	HookEvent("player_jump_apex", Event_PlayerJumpApex, EventHookMode_Post);
+	HookEvent("lunge_pounce", Event_LungePounce, EventHookMode_Post);
 	HookEvent("jockey_ride", Event_JockeyRide, EventHookMode_Post);
 	HookEvent("jockey_ride_end", Event_JockeyRideEnd, EventHookMode_Post);
 	HookEvent("jockey_punched", Event_JockeyPunched, EventHookMode_Post);
@@ -306,14 +305,42 @@ public void L4D_OnGrabWithTongue_Post(int victim, int attacker)
 	Detect_OnGrabWithTonguePost(victim, attacker);
 }
 
+public Action L4D_OnPouncedOnSurvivor(int victim, int attacker)
+{
+	if (Skills_IsRoundLive() && IsValidZombieClass(attacker, L4D2ZombieClass_Hunter) && IsValidSurvivor(victim))
+	{
+		g_DetectLeap[attacker].pounceVictimUserid = GetClientUserId(victim);
+		g_DetectLeap[attacker].victimWasIncapped = L4D_IsPlayerIncapacitated(victim);
+	}
+	return Plugin_Continue;
+}
+
+void Event_LungePounce(Event event, const char[] name, bool dontBroadcast)
+{
+	if (Skills_IsRoundLive())
+	{
+		Detect_EventLungePounce(event);
+	}
+}
+
 public void L4D_OnPouncedOnSurvivor_Post(int victim, int attacker)
 {
-	if (!Skills_IsRoundLive())
+	if (IsValidZombieClass(attacker, L4D2ZombieClass_Hunter))
 	{
-		return;
+		g_DetectLeap[attacker].pounceVictimUserid = 0;
+		if (Skills_IsRoundLive() && IsValidSurvivor(victim) && L4D_GetVictimHunter(attacker) == victim)
+		{
+			Detect_SetPinState(attacker, victim, L4D2ZombieClass_Hunter, -1.0, -1.0);
+		}
 	}
+}
 
-	Detect_OnPouncedOnSurvivorPost(victim, attacker);
+public void L4D_OnPouncedOnSurvivor_PostHandled(int victim, int attacker)
+{
+	if (attacker > 0 && attacker <= MaxClients)
+	{
+		g_DetectLeap[attacker].pounceVictimUserid = 0;
+	}
 }
 
 public void L4D2_OnJockeyRide_Post(int victim, int attacker)
@@ -470,7 +497,11 @@ public void L4D_TankRock_OnDetonate(int tank, int rock)
 
 void Event_RoundStart(Event event, const char[] name, bool dontBroadcast)
 {
-	Lifecycle_Event_RoundStart(event, name);
+	char objective[64];
+	event.GetString("objective", objective, sizeof(objective));
+	Skills_Debug(PlayerSkillsDebug_Event, "[%s] timelimit=%d fraglimit=%d objective=%s",
+		name, event.GetInt("timelimit"), event.GetInt("fraglimit"), objective);
+	Lifecycle_HandleRoundStart(PlayerSkillsRoundStartSignal_GenericRoundStart);
 }
 
 bool Skills_HasTankControlEq()
@@ -543,7 +574,11 @@ public void TankControl_OnTankControlChanged(int tankId, int oldClient, int newC
 
 void Event_RoundEnd(Event event, const char[] name, bool dontBroadcast)
 {
-	Lifecycle_Event_RoundEnd(event, name);
+	char message[128];
+	event.GetString("message", message, sizeof(message));
+	Skills_Debug(PlayerSkillsDebug_Event, "[%s] winner=%d reason=%d message=%s time=%.1f",
+		name, event.GetInt("winner"), event.GetInt("reason"), message, event.GetFloat("time"));
+	Lifecycle_HandleRoundEnd(PlayerSkillsRoundEndSignal_GenericRoundEnd);
 }
 
 public void L4D2_OnEndVersusModeRound_Post()
@@ -553,12 +588,14 @@ public void L4D2_OnEndVersusModeRound_Post()
 
 void Event_ScavengeRoundStart(Event event, const char[] name, bool dontBroadcast)
 {
-	Lifecycle_Event_ScavengeRoundStart(event, name, dontBroadcast);
+	Skills_Debug(PlayerSkillsDebug_Event, "[%s] round=%d firsthalf=%d", name, event.GetInt("round"), event.GetBool("firsthalf"));
+	Lifecycle_HandleRoundStart(PlayerSkillsRoundStartSignal_ScavengeRoundStart);
 }
 
 void Event_ScavengeRoundFinished(Event event, const char[] name, bool dontBroadcast)
 {
-	Lifecycle_Event_ScavengeRoundFinished(event, name, dontBroadcast);
+	Skills_Debug(PlayerSkillsDebug_Event, "[%s]", name);
+	Lifecycle_HandleRoundEnd(PlayerSkillsRoundEndSignal_ScavengeRoundFinished);
 }
 
 void Event_TankSpawn(Event event, const char[] name, bool dontBroadcast)

@@ -29,6 +29,13 @@ void SmokeLH_Sample()
 		view_as<int>(L4D2_GetWeaponIdByWeaponName("weapon_pistol")));
 }
 
+void SmokeLH_RecordPinVictim(const char[] source, int infected, int victim)
+{
+	int seq = SmokeLH_Begin(source);
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "infected", infected);
+	TraceEntityValue(TraceSource_Left4DHooks, seq, "result", victim);
+}
+
 void SmokeLH_SampleClient(int client)
 {
 	int survivor = GetClientTeam(client) == 2 ? client : 0;
@@ -101,10 +108,18 @@ void SmokeLH_SampleClient(int client)
 			int seq = SmokeLH_Begin("stock:L4D2_GetSurvivorVictim");
 			TraceEntityValue(TraceSource_Left4DHooks, seq, "infected", infected);
 			TraceEntityValue(TraceSource_Left4DHooks, seq, "result", L4D2_GetSurvivorVictim(infected));
+			SmokeLH_RecordPinVictim("stock:L4D_GetVictimHunter", infected, L4D_GetVictimHunter(infected));
+			SmokeLH_RecordPinVictim("stock:L4D_GetVictimSmoker", infected, L4D_GetVictimSmoker(infected));
+			SmokeLH_RecordPinVictim("stock:L4D_GetVictimJockey", infected, L4D_GetVictimJockey(infected));
+			SmokeLH_RecordPinVictim("stock:L4D_GetVictimCarry", infected, L4D_GetVictimCarry(infected));
 		}
 		else
 		{
 			SmokeLH_Skip("stock:L4D2_GetSurvivorVictim", "missing_required_sendprop");
+			SmokeLH_Skip("stock:L4D_GetVictimHunter", "missing_required_sendprop");
+			SmokeLH_Skip("stock:L4D_GetVictimSmoker", "missing_required_sendprop");
+			SmokeLH_Skip("stock:L4D_GetVictimJockey", "missing_required_sendprop");
+			SmokeLH_Skip("stock:L4D_GetVictimCarry", "missing_required_sendprop");
 		}
 
 		if (HasEntProp(infected, Prop_Send, "m_zombieClass"))
@@ -163,6 +178,10 @@ void SmokeLH_SampleClient(int client)
 	else
 	{
 		SmokeLH_Skip("stock:L4D2_GetSurvivorVictim", "no_in_game_infected");
+		SmokeLH_Skip("stock:L4D_GetVictimHunter", "no_in_game_infected");
+		SmokeLH_Skip("stock:L4D_GetVictimSmoker", "no_in_game_infected");
+		SmokeLH_Skip("stock:L4D_GetVictimJockey", "no_in_game_infected");
+		SmokeLH_Skip("stock:L4D_GetVictimCarry", "no_in_game_infected");
 		SmokeLH_Skip("stock:L4D2_GetPlayerZombieClass", "no_in_game_infected");
 		SmokeLH_Skip("stock:L4D2_GetZombieClassname", "no_in_game_infected");
 		SmokeLH_Skip("stock:L4D2_IsInQueuedPummel", "no_in_game_infected");
