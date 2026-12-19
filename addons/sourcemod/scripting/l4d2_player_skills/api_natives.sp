@@ -5,6 +5,7 @@
 
 void API_CreateNatives()
 {
+	CreateNative("PlayerSkills_GetSiLifeDamage", Native_PlayerSkills_GetSiLifeDamage);
 	CreateNative("PlayerSkills_IsSkillEventValid", Native_PlayerSkills_IsSkillEventValid);
 	CreateNative("PlayerSkills_FillSkillEventKeyValues", Native_PlayerSkills_FillSkillEventKeyValues);
 	CreateNative("PlayerSkills_IsKillEventValid", Native_PlayerSkills_IsKillEventValid);
@@ -17,6 +18,19 @@ void API_CreateNatives()
 	CreateNative("PlayerSkills_FillSkillSummaryKeyValues", Native_PlayerSkills_FillSkillSummaryKeyValues);
 	CreateNative("PlayerSkills_IsKillSummaryValid", Native_PlayerSkills_IsKillSummaryValid);
 	CreateNative("PlayerSkills_FillKillSummaryKeyValues", Native_PlayerSkills_FillKillSummaryKeyValues);
+}
+
+public int Native_PlayerSkills_GetSiLifeDamage(Handle plugin, int numParams)
+{
+	int infected = GetNativeCell(1);
+	int survivor = GetNativeCell(2);
+	if (!Skills_IsRoundLive() || !IsValidClient(infected) || !IsValidClient(survivor)
+		|| !IsPlayerAlive(infected) || !Detect_IsTrackableSiLifeKillClass(infected))
+	{
+		return 0;
+	}
+
+	return Detect_GetSiLifeDamageByAttacker(infected, survivor);
 }
 
 public int Native_PlayerSkills_IsSkillEventValid(Handle plugin, int numParams)

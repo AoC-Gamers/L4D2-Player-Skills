@@ -106,6 +106,7 @@ void Detect_TryEmitHunterSkeetRanged(int hunter, int attacker, bool headshot, co
 		g_SkillEvents[eventIndex].headshot = headshot;
 		g_SkillEvents[eventIndex].sniper = sniperSkeet;
 		g_SkillEvents[eventIndex].grenadeLauncher = glSkeet;
+		g_SkillEvents[eventIndex].hunterPounceKill = g_DetectHunterShotWindow[hunter].pounceKill;
 		int pounceAssistsFound = Detect_FillSkeetQualityFromLifeSnapshot(eventIndex, hunter, attacker);
 		g_SkillEvents[eventIndex].perfect = (g_SkillEvents[eventIndex].chipDamage == 0) && pounceAssistsFound == 0;
 		Detect_LogSkeetQuality(hunter, attacker, "HunterSkeet", "ranged_emit", eventIndex);
@@ -165,6 +166,7 @@ void Detect_TryEmitHunterSkeetShotgun(int hunter, int attacker, bool headshot)
 		g_SkillEvents[eventIndex].actorWeaponId = Detect_GetLastWeaponId(attacker);
 		g_SkillEvents[eventIndex].shots = shots;
 		g_SkillEvents[eventIndex].headshot = headshot;
+		g_SkillEvents[eventIndex].hunterPounceKill = g_DetectHunterShotWindow[hunter].pounceKill;
 		int pounceAssistsFound = Detect_FillSkeetQualityFromLifeSnapshot(eventIndex, hunter, attacker);
 		g_SkillEvents[eventIndex].perfect = shots == 1
 			&& g_SkillEvents[eventIndex].chipDamage == 0
@@ -221,6 +223,7 @@ void Detect_TryEmitHunterSkeetShotgunFallback(int hunter, int attacker, bool hea
 		g_SkillEvents[eventIndex].actorWeaponId = Detect_GetSiLifeWeaponIdByAttacker(hunter, attacker);
 		g_SkillEvents[eventIndex].shots = killerLifeShots;
 		g_SkillEvents[eventIndex].headshot = headshot;
+		g_SkillEvents[eventIndex].hunterPounceKill = g_DetectHunterShotWindow[hunter].pounceKill;
 		int pounceAssistsFound = Detect_FillSkeetQualityFromLifeSnapshot(eventIndex, hunter, attacker);
 		g_SkillEvents[eventIndex].perfect = killerLifeShots == 1
 			&& g_SkillEvents[eventIndex].chipDamage == 0
@@ -457,6 +460,14 @@ void Detect_HandleHunterDeath(SkillsDeathObservation observation, int victim, in
 	{
 		char weapon[64];
 		strcopy(weapon, sizeof(weapon), observation.weapon);
+		// Capture the jump before the deferred competitive decision. A deadstop
+		// or pin closes the jump even if the competitive grace period is active.
+		if (g_bDetectHunterPouncing[victim] && (observation.damageType & (DMG_BULLET | DMG_BUCKSHOT))
+			&& (!(GetEntityFlags(victim) & FL_ONGROUND) || g_DetectHunterDamageSnapshot[victim].killedAirbornePouncing))
+		{
+			g_DetectHunterShotWindow[victim].pounceKill = g_DetectHunterShotWindow[victim].hurtAtTakeoff
+				? L4D2ApiHunterPounceKill_Hurt : L4D2ApiHunterPounceKill_Normal;
+		}
 		g_DetectPendingHunterDeath[victim].queued = true;
 		g_DetectPendingHunterDeath[victim].headshot = Detect_ResolveHeadshot(victim, attacker, observation.headshot);
 		g_DetectPendingHunterDeath[victim].attackerUserId = GetClientUserId(attacker);
@@ -616,9 +627,7 @@ void Detect_ResetHunterPounceState(int hunter)
 {
 	g_bDetectHunterPouncing[hunter] = false;
 	g_fDetectHunterPounceSeenAt[hunter] = 0.0;
-	g_DetectHunterShotWindow[hunter].teamBlastDamage = 0;
-	g_DetectHunterShotWindow[hunter].overkillDamage = 0;
-	g_DetectHunterShotWindow[hunter].killedPouncing = false;
+	g_DetectHunterShotWindow[hunter].ResetPounce();
 	Detect_CloseSkeetQualityWindow(hunter);
 
 	for (int attacker = 1; attacker <= MaxClients; attacker++)

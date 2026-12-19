@@ -437,6 +437,11 @@ void API_WriteEventSkillProperties(Handle kv, int eventIndex)
 		KvSetNum(kv, "actor_weaponid", g_SkillEvents[eventIndex].actorWeaponId);
 	}
 
+	if (g_SkillEvents[eventIndex].hunterPounceKill != L4D2ApiHunterPounceKill_None)
+	{
+		KvSetNum(kv, "hunter_pounce_kill", view_as<int>(g_SkillEvents[eventIndex].hunterPounceKill));
+	}
+
 	if (g_SkillEvents[eventIndex].chipDamage > 0)
 	{
 		KvSetNum(kv, "chip_damage", g_SkillEvents[eventIndex].chipDamage);

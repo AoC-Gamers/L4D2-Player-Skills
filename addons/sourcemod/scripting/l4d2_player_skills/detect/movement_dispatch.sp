@@ -19,10 +19,13 @@ void Detect_EventAbilityUse(Event event)
 	{
 		Detect_ResetHunterPounceState(client);
 		Detect_SetHunterPouncing(client, true);
+		int health = GetClientHealth(client);
+		g_DetectHunterShotWindow[client].hurtAtTakeoff = g_cvHunterPounceInterrupt != null
+			&& health < g_cvHunterPounceInterrupt.IntValue;
 		Detect_OpenSkeetQualityWindow(client);
 		if (g_DetectHunterDamageSnapshot[client].lastHealth <= 0)
 		{
-			g_DetectHunterDamageSnapshot[client].lastHealth = GetClientHealth(client);
+			g_DetectHunterDamageSnapshot[client].lastHealth = health;
 		}
 		GetClientAbsOrigin(client, g_DetectLeap[client].origin);
 		g_DetectLeap[client].originSet = true;

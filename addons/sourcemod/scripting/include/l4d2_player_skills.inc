@@ -6,6 +6,18 @@
 #define LIBRARY_L4D2_PLAYER_SKILLS "l4d2_player_skills"
 
 /**
+ * Optional properties/hunter_pounce_kill on HunterSkeet and HunterKill.
+ * Describes a bullet or buckshot kill during a Hunter jump, independently
+ * of competitive credit. Hurt means below z_pounce_damage_interrupt at takeoff.
+ */
+enum L4D2ApiHunterPounceKill
+{
+	L4D2ApiHunterPounceKill_None = 0,
+	L4D2ApiHunterPounceKill_Normal,
+	L4D2ApiHunterPounceKill_Hurt
+}
+
+/**
  * Public skill event types emitted by the immediate `skills` pipeline.
  * These represent semantic competitive plays and exclude default SI kills
  * and boss-specific events.
@@ -324,6 +336,14 @@ forward void PlayerSkills_OnSkillSummaryFinalized(int summaryId);
 forward void PlayerSkills_OnKillSummaryFinalized(int summaryId);
 
 /**
+ * Returns damage dealt by a survivor during the current life of a special
+ * infected (Smoker through Charger). Both arguments are client indexes.
+ * Returns zero outside live play, for invalid clients or without damage.
+ * Reading this counter never consumes damage or changes kill attribution.
+ */
+native int PlayerSkills_GetSiLifeDamage(int infected, int survivor);
+
+/**
  * Returns whether a runtime identifier resolves to a valid `skills` event.
  *
  * @param eventId        Runtime `skills` event identifier.
@@ -445,6 +465,7 @@ public SharedPlugin __pl_l4d2_player_skills =
 #if !defined REQUIRE_PLUGIN
 public void __pl_l4d2_player_skills_SetNTVOptional()
 {
+	MarkNativeAsOptional("PlayerSkills_GetSiLifeDamage");
 	MarkNativeAsOptional("PlayerSkills_IsSkillEventValid");
 	MarkNativeAsOptional("PlayerSkills_FillSkillEventKeyValues");
 	MarkNativeAsOptional("PlayerSkills_IsKillEventValid");

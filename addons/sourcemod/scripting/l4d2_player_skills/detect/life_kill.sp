@@ -1035,6 +1035,8 @@ void Detect_EmitHunterLifeKill(int victim, int killer, int hunterHealthBeforeDam
 		}
 	}
 
+	// A ranged pounce kill can fall below the competitive skeet threshold.
+	g_SkillEvents[eventIndex].hunterPounceKill = g_DetectHunterShotWindow[victim].pounceKill;
 	Detect_DebugLifeKillPayload("Hunter life kill payload", eventId, L4D2Skill_HunterKill, victim, killer, g_SkillEvents[eventIndex].actorDamage, g_SkillEvents[eventIndex].shots, g_SkillEvents[eventIndex].headshot, assistsFound, hunterHealthBeforeDamage);
 
 	Action result = API_FireSkillDetected(eventId, L4D2Skill_HunterKill);

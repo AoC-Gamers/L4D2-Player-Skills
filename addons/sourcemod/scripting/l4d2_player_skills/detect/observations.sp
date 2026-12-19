@@ -18,6 +18,7 @@ enum struct SkillsDamageObservation
 // Snapshot of one player_death input; death consumers historically read weapon into 64 bytes.
 enum struct SkillsDeathObservation
 {
+	int damageType;
 	int victim;
 	int attacker;
 	bool headshot;
