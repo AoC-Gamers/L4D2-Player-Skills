@@ -30,7 +30,7 @@ public Plugin myinfo =
 	name		= "L4D2 Player Skills",
 	author		= "lechuga",
 	description = "Skill detection, boss damage tracking and public API for competitive L4D2.",
-	version		= "1.1.0",
+	version		= "1.2.0",
 	url			= "https://github.com/AoC-Gamers/L4D2-Player-Skills"
 };
 

@@ -6,11 +6,14 @@ La API pública quedó separada en tres familias:
 - `kills`
 - `bosses`
 
-El contrato ya no expone getters escalares ni un stream mixto de eventos.  
-Todo el consumo externo pasa por:
+Los eventos y sus resúmenes se consumen mediante los siguientes mecanismos.
 
 - `forward` por familia
 - `native` por familia que llena `KeyValues`
+
+## Daño por vida del infectado
+
+Desde 1.2.0, `PlayerSkills_GetSiLifeDamage(int infected, int survivor)` recibe dos índices de cliente y devuelve el daño de ese superviviente al infectado especial durante su vida actual. Devuelve cero fuera de la ronda activa, si falta daño o si el infectado está muerto o es un Tank. Es una consulta de solo lectura independiente de los eventos. No consume daño ni modifica las asistencias.
 
 ## Families
 

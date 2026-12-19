@@ -336,6 +336,14 @@ forward void PlayerSkills_OnSkillSummaryFinalized(int summaryId);
 forward void PlayerSkills_OnKillSummaryFinalized(int summaryId);
 
 /**
+ * Returns damage dealt by a survivor during the current life of a special
+ * infected (Smoker through Charger). Both arguments are client indexes.
+ * Returns zero outside live play, for invalid clients or without damage.
+ * Reading this counter never consumes damage or changes kill attribution.
+ */
+native int PlayerSkills_GetSiLifeDamage(int infected, int survivor);
+
+/**
  * Returns whether a runtime identifier resolves to a valid `skills` event.
  *
  * @param eventId        Runtime `skills` event identifier.
@@ -457,6 +465,7 @@ public SharedPlugin __pl_l4d2_player_skills =
 #if !defined REQUIRE_PLUGIN
 public void __pl_l4d2_player_skills_SetNTVOptional()
 {
+	MarkNativeAsOptional("PlayerSkills_GetSiLifeDamage");
 	MarkNativeAsOptional("PlayerSkills_IsSkillEventValid");
 	MarkNativeAsOptional("PlayerSkills_FillSkillEventKeyValues");
 	MarkNativeAsOptional("PlayerSkills_IsKillEventValid");
