@@ -30,7 +30,7 @@ public Plugin myinfo =
 	name		= "L4D2 Player Skills",
 	author		= "lechuga",
 	description = "Skill detection, boss damage tracking and public API for competitive L4D2.",
-	version		= "1.0.0",
+	version		= "1.1.0",
 	url			= "https://github.com/AoC-Gamers/L4D2-Player-Skills"
 };
 
@@ -85,6 +85,7 @@ public void OnPluginStart()
 	g_cvWitchPrintMaxEntries	= CreateConVar("sm_skills_witch_print_max_entries", "4", "Maximum number of Witch damage entries to print before combining the rest as others.");
 
 	g_cvHunterHighPounceHeight				= CreateConVar("sm_skills_hunter_pounce_height", "400", "Minimum vertical height for HunterHighPounce.");
+	g_cvHunterPounceInterrupt = FindConVar("z_pounce_damage_interrupt");
 	g_cvDetectHunterSkeetShotgunInterrupt	= CreateConVar("sm_skills_hunter_skeet_interrupt", "0", "Minimum shotgun blast damage required to classify HunterSkeet. Applies to shotgun skeets only. 0=disabled.");
 	g_cvJockeyHighLeapHeight				= CreateConVar("sm_skills_jockey_leap_height", "300", "Minimum vertical height for JockeyHighLeap.");
 

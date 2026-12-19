@@ -917,6 +917,7 @@ void Detect_CaptureDamageObservation(Event event, SkillsDamageObservation observ
 
 void Detect_CaptureDeathObservation(Event event, SkillsDeathObservation observation)
 {
+	observation.damageType = event.GetInt("type");
 	observation.victim = GetClientOfUserId(event.GetInt("userid"));
 	observation.attacker = GetClientOfUserId(event.GetInt("attacker"));
 	event.GetString("weapon", observation.weapon, sizeof(observation.weapon));

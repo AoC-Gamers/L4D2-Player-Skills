@@ -181,6 +181,18 @@ Nota:
 - hoy no existe una rama pública separada `assister_*`
 - para casos como `ChargerInstaKill` con apoyo de otro SI, el tipo (`zombie_class`) del assister viaja dentro de `assists[0]`
 
+### Bajas de Hunter durante el salto
+
+Desde 1.1.0, `properties/hunter_pounce_kill` usa el enum público `L4D2ApiHunterPounceKill`. Lee el campo desde `skill_event` para `HunterSkeet` o desde `kill_event` para `HunterKill`. Solo se publica en el evento que contabiliza la baja.
+
+| Valor | Significado |
+|---|---|
+| Ausente o 0 | La baja no cumple el criterio del informe 1v1. |
+| 1 | El Hunter tenía al menos `z_pounce_damage_interrupt` de vida al saltar. |
+| 2 | La vida del Hunter al saltar era inferior a ese umbral. |
+
+El criterio exige una baja por bala o perdigones durante el salto. La clasificación se conserva aunque el daño no alcance el umbral competitivo de la escopeta. Para los empujones usa el evento `HunterDeadstop`. Los identificadores, las asistencias y el rating de cada evento mantienen su significado.
+
 Notas para `skill_event.properties`:
 
 - `implies_si_death`

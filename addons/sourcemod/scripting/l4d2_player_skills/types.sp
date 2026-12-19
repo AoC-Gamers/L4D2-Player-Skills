@@ -843,6 +843,7 @@ enum struct L4D2SkillEventData
 {
 	int			  id;
 	L4D2SkillType type;
+	L4D2ApiHunterPounceKill hunterPounceKill;
 	bool pendingPublication;
 	bool pendingChargerIncapAnnounce;
 	L4D2PlayerRef actor;
@@ -905,6 +906,7 @@ enum struct L4D2SkillEventData
 	{
 		this.id						= 0;
 		this.type					= L4D2Skill_None;
+		this.hunterPounceKill = L4D2ApiHunterPounceKill_None;
 		this.pendingPublication = false;
 		this.pendingChargerIncapAnnounce = false;
 		this.actor.Reset();

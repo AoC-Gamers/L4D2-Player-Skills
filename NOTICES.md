@@ -2,6 +2,7 @@
 
 El código y los aportes originales de lechuga, incluidos sus `.sp` e `.inc` propios, se distribuyen bajo `GPL-3.0-only`. El texto completo está en [LICENSE](LICENSE). Las siguientes atribuciones y condiciones corresponden al material incorporado o utilizado al compilar. Las rutas de los includes son relativas a `addons/sourcemod/scripting/include/`.
 
+- El umbral de vida del Hunter al saltar sigue el criterio de [1v1 SkeetStats de Tabun](https://github.com/SirPlease/L4D2-Competitive-Rework/blob/85139a242fafc913add3862c7066880b0ed9b991/addons/sourcemod/scripting/1v1_skeetstats.sp) en la revisión `85139a24` de SirPlease.
 - `colors.inc` conserva el crédito de Colored Chat Functions para exvel, Popoklopsi, Powerlord y Bara. La licencia de la copia usada en este proyecto queda pendiente de verificar.
 - `left4dhooks*.inc` conserva los créditos de Left 4 DHooks Direct y sus predecesores. Las cabeceras indican qué archivos usan GPL v3 o posterior y cuáles declaran GPL v3 con excepción de enlace.
 - `l4d2util*.inc` son copias de la familia L4D2Util. Conservan los créditos presentes, incluido A1m en `l4d2util_stocks.inc`. Quedan por verificar los términos de las variantes incluidas aquí. [L4D2Util](https://github.com/ConfoglTeam/l4d2util)

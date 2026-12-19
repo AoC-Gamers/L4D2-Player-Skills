@@ -473,12 +473,21 @@ enum struct DetectHunterShotWindowState
 	int teamBlastDamage;
 	int overkillDamage;
 	bool killedPouncing;
+	bool hurtAtTakeoff;
+	L4D2ApiHunterPounceKill pounceKill;
 
-	void Reset()
+	void ResetPounce()
 	{
 		this.teamBlastDamage = 0;
 		this.overkillDamage = 0;
 		this.killedPouncing = false;
+		this.hurtAtTakeoff = false;
+		this.pounceKill = L4D2ApiHunterPounceKill_None;
+	}
+
+	void Reset()
+	{
+		this.ResetPounce();
 
 		for (int i = 0; i < L4D2_SKILLS_MAX_TRACKED_SURVIVOR_ENTRIES; i++)
 		{
@@ -578,6 +587,7 @@ StringMap g_smDetectCarPendingSurvivor = null;
 StringMap g_smDetectCarPendingReason = null;
 StringMap g_smDetectCarPendingInfected = null;
 StringMap g_smDetectCarPendingFlags = null;
+ConVar g_cvHunterPounceInterrupt = null;
 ConVar g_cvDetectHunterSkeetShotgunInterrupt = null;
 ConVar g_cvDetectMaxPounceDistance = null;
 ConVar g_cvDetectMinPounceDistance = null;

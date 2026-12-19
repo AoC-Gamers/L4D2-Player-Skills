@@ -4,6 +4,8 @@
 
 ### Añadido
 
+- Player Skills 1.1.0 clasifica las bajas de Hunter durante el salto y publica `properties/hunter_pounce_kill` en el evento `HunterSkeet` o `HunterKill` que registra la baja. Mantiene los criterios competitivos y los anuncios actuales.
+
 - El código propio de lechuga se ofrece bajo GPL-3.0-only. El ZIP incluye el texto de la licencia y los avisos de terceros.
 
 ### Desarrollo

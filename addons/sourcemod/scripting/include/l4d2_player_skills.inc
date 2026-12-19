@@ -6,6 +6,18 @@
 #define LIBRARY_L4D2_PLAYER_SKILLS "l4d2_player_skills"
 
 /**
+ * Optional properties/hunter_pounce_kill on HunterSkeet and HunterKill.
+ * Describes a bullet or buckshot kill during a Hunter jump, independently
+ * of competitive credit. Hurt means below z_pounce_damage_interrupt at takeoff.
+ */
+enum L4D2ApiHunterPounceKill
+{
+	L4D2ApiHunterPounceKill_None = 0,
+	L4D2ApiHunterPounceKill_Normal,
+	L4D2ApiHunterPounceKill_Hurt
+}
+
+/**
  * Public skill event types emitted by the immediate `skills` pipeline.
  * These represent semantic competitive plays and exclude default SI kills
  * and boss-specific events.
