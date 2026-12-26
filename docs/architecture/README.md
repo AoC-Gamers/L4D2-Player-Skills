@@ -48,7 +48,7 @@ explosión. Para el headshot de un Pop, el detector usa la muerte pendiente
 del mismo atacante si ya llegó, o el último impacto de un arma de disparo
 registrado contra ese Boomer. [Caída de cornisa](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L18005-L18017) · [Explosión del Boomer](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L7302-L7309)
 
-El catálogo incluye los tres userids de `charger_pummel_end`. Un `rescuer`
+`charger_pummel_end` incluye los identificadores `userid`, `victim` y `rescuer`. Un `rescuer`
 de cero indica que el evento no identificó a un rescatador. Los tipos se
 contrastaron con `resource/modevents.res` del build de Steam 26770911.
 [Fin del pummel](https://github.com/3kh0/left-4-dead-2/blob/8def7b6f1a3c237c2d22f905ab73b24dc34b4b47/game/server/terror/terrorplayer.cpp#L14100-L14107)

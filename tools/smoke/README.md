@@ -6,21 +6,28 @@ este observador y el acompañante API se compilan e instalan aparte para el smok
 
 ## Preparación local
 
-Desde la raíz del repositorio, con Python 3 y el toolchain local:
+Para generar el observador, pasa a `--catalog` un JSON externo con `count` y
+`events`. Cada evento necesita `id`, `name` y `arguments`. El generador comprueba
+que estén cubiertos los eventos de Skills. Las pruebas de `make test-smoke`
+utilizan ejemplos temporales y se pueden ejecutar sin ese archivo.
+
+Desde la raíz del repositorio, con Python 3 y el compilador local, ajusta la
+ruta del catálogo antes de ejecutar los comandos.
 
 ```sh
 make deps-smx
-python3 tools/smoke/generate_game_event_observer.py
+CATALOG=/ruta/al/catalogo.json
+python3 tools/smoke/generate_game_event_observer.py --catalog "$CATALOG"
 python3 -m unittest discover -s tools/smoke -p 'test_*.py' -v
 .deps/smx/sourcemod-linux/addons/sourcemod/scripting/spcomp \
   .build/smoke/game-events/l4d2_skills_game_event_observer.sp \
   -iaddons/sourcemod/scripting/include \
-  -ideps/sourcemod-linux/addons/sourcemod/scripting/include \
+  -i.deps/sourcemod-linux/addons/sourcemod/scripting/include \
   -o.build/smoke/game-events/l4d2_skills_game_event_observer.smx
 .deps/smx/sourcemod-linux/addons/sourcemod/scripting/spcomp \
   addons/sourcemod/scripting/l4d2_player_skills_api.sp \
   -iaddons/sourcemod/scripting/include \
-  -ideps/sourcemod-linux/addons/sourcemod/scripting/include \
+  -i.deps/sourcemod-linux/addons/sourcemod/scripting/include \
   -o.build/smoke/game-events/l4d2_player_skills_api.smx
 ```
 
@@ -69,11 +76,9 @@ la ausencia de esos registros exige tratar la captura como incompleta.
 
 ## Cobertura e interpretación
 
-- Se intentan hooks PRE y POST de los **301 nombres del catálogo**, más
-  `player_spawn` como suplemento con `userid`: **302 nombres**. Incluye
-  `player_death` y `boomer_exploded`. El suplemento no pretende declarar el schema
-  completo de `player_spawn`. Los 39 eventos actualmente usados por Skills quedan
-  cubiertos por esos nombres.
+- Se intentan hooks PRE y POST para cada nombre del catálogo. Si falta
+  `player_spawn`, el generador añade solo su campo `userid`. Consulta
+  `observed_names` en el manifiesto para conocer la cobertura prevista.
 - La cabecera registra `coverage` por nombre y éxito PRE/POST de `HookEventEx`.
   Un hook fallido es cobertura ausente, nunca “evento que no ocurrió”. Archivar
   los fallos y comparar luego con los resources de eventos de ese gameserver.
@@ -141,7 +146,7 @@ los nombres se reservan sin reutilizar archivos anteriores, incluso tras reload.
 
 | Log | Cobertura preparada | Valores observados |
 |---|---|---|
-| engine | 301 eventos del JSON + player_spawn; cubre los 39 nombres usados por Skills | PRE/POST y cada argumento tipado del catálogo, flags de broadcast, referencias crudas y resueltas |
+| engine | Eventos del JSON y `player_spawn` | PRE/POST y cada argumento tipado del catálogo, flags de broadcast, referencias crudas y resueltas |
 | sdkhooks | Los cinco tipos usados por Skills: OnTakeDamage, OnTakeDamagePost, TraceAttack, Touch y Spawn | Argumentos de daño, atacantes/inflictor/weapon, force/position, hitbox/hitgroup/ammotype cuando la firma los ofrece; Action propio en callbacks Action |
 | left4dhooks | Los 28 forwards actualmente consumidos por Skills | Todos los argumentos de sus firmas, incluidos vectores y bools; Action propio cuando existe y fases Post/PostHandled conservadas |
 
@@ -278,13 +283,13 @@ reportarse como casos ejecutados. Ver los [resultados de validación](../../docs
 Para generar un paquete de diagnóstico independiente del release de producto:
 
 ```sh
-python3 tools/smoke/package_standalone.py
+python3 tools/smoke/package_standalone.py --catalog "$CATALOG"
 ```
 
 Produce una carpeta única bajo `.build/smoke/` y un ZIP con hash en `dist/smoke/`.
-Incluye el observador 1.1.1, un probe API aislado `l4d2_player_skills_api_smoke`
+Incluye el observador, un probe API aislado `l4d2_player_skills_api_smoke`
 (log/cvar propios y filenames sin colisiones de mismo tipo/tick), validador,
-verificador de inventario, manifest, SHA256SUMS, fuentes, catálogo y guía operativa.
+verificador de inventario, manifiesto, SHA256SUMS, fuentes, esquema normalizado y guía operativa. El JSON original queda fuera del ZIP.
 El core y el acompañante API originales no se modifican ni se incluyen como SMX.
 El empaquetador compila los dos binarios y ejecuta tests; no instala ni publica.
 La guía del paquete proviene de `tools/smoke/standalone-guide.md`.

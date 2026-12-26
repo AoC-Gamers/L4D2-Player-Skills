@@ -92,7 +92,7 @@ def run(command, log, cwd=ROOT):
     return result.stdout
 
 
-def build_package(output_dir):
+def build_package(output_dir, catalog_path):
     compiler = ROOT/'.deps/smx/sourcemod-linux/addons/sourcemod/scripting/spcomp'
     if not compiler.is_file():
         raise RuntimeError('SourceMod compiler missing; run make deps-smx first.')
@@ -100,7 +100,7 @@ def build_package(output_dir):
     work.mkdir(parents=True, exist_ok=True)
     package = Path(tempfile.mkdtemp(prefix='standalone-', dir=work))
     generated = work/'game-events'
-    run([sys.executable, HERE/'generate_game_event_observer.py'], package/'validation/generate.log')
+    run([sys.executable, HERE/'generate_game_event_observer.py', '--catalog', catalog_path], package/'validation/generate.log')
     template = (HERE/'game_event_observer.sp.in').read_text()
     version = re.search(r'version\s*=\s*"([^"]+)"', template).group(1)
     copy_file(generated/'l4d2_skills_game_event_observer.sp', package/'source/l4d2_skills_game_event_observer.sp')
@@ -119,7 +119,6 @@ def build_package(output_dir):
     copy_file(HERE/'verify_standalone.py', package/'tools/verify_standalone.py')
     copy_file(HERE/'validate_witch_tracking_binary.py', package/'tools/validate_witch_tracking_binary.py')
     copy_file(generated/'catalog-manifest.json', package/'catalog/catalog-manifest.json')
-    copy_file(ROOT/'docs/l4d2_game_events.json', package/'catalog/l4d2_game_events.json')
     for document in sorted((ROOT/'docs').rglob('*.md')):
         copy_file(document, package/'docs'/document.relative_to(ROOT/'docs'))
     copy_file(HERE/'README.md', package/'docs/observer-source-guide.md')
@@ -186,9 +185,10 @@ def build_package(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--catalog', type=Path, required=True, help='External event catalog (JSON)')
     parser.add_argument('--output-dir', type=Path, default=ROOT/'dist/smoke')
     args = parser.parse_args()
-    print(json.dumps(build_package(args.output_dir.resolve()), indent=2))
+    print(json.dumps(build_package(args.output_dir.resolve(), args.catalog.resolve()), indent=2))
 
 
 if __name__ == '__main__':

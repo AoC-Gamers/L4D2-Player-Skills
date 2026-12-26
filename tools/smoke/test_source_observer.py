@@ -11,11 +11,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from observer_fixture import make_catalog
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SMOKE = ROOT / "tools" / "smoke"
 PLUGIN = ROOT / "addons/sourcemod/scripting/l4d2_player_skills.sp"
-CATALOG = ROOT / "docs/l4d2_game_events.json"
 SDK_MODULE = SMOKE / "sdkhooks_observer.sp.inc"
 LH_MODULE = SMOKE / "left4dhooks_observer.sp.inc"
 COMPILER = ROOT / ".deps/smx/sourcemod-linux/addons/sourcemod/scripting/spcomp"
@@ -346,8 +347,9 @@ public int main()
 class SourceObserverTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.events = generator.load_catalog(CATALOG)
-        cls.digest = hashlib.sha256(CATALOG.read_bytes()).hexdigest()
+        cls.path = make_catalog(cls, generator.source_inventory()["engine_hooks_in_skills"])
+        cls.events = generator.load_catalog(cls.path)
+        cls.digest = hashlib.sha256(cls.path.read_bytes()).hexdigest()
         cls.rendered = generator.render(cls.events, cls.digest)
 
     def test_generator_inlines_observers_and_covers_current_product_inventory(self) -> None:
