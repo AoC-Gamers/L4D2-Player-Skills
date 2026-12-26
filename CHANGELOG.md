@@ -11,4 +11,8 @@
 
 ### Desarrollo
 
+- El observador y su paquete de diagnóstico reciben el catálogo de eventos externo mediante `--catalog`. Las pruebas locales ya no dependen de una copia en el repositorio.
+
+- En Linux local, `make deps-smx` reutiliza una caché compartida de paquetes de SourceMod.
+
 - El ZIP instalable se valida mediante Make y excluye los diagnósticos y los manifiestos del build.

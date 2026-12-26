@@ -12,9 +12,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from observer_fixture import make_catalog
+
 ROOT = Path(__file__).resolve().parents[2]
 SMOKE = ROOT / "tools" / "smoke"
-CATALOG = ROOT / "docs" / "l4d2_game_events.json"
 PLUGIN_SOURCE = ROOT / "addons" / "sourcemod" / "scripting" / "l4d2_player_skills.sp"
 COMPILER = ROOT / ".deps" / "smx" / "sourcemod-linux" / "addons" / "sourcemod" / "scripting" / "spcomp"
 INCLUDES = [
@@ -34,19 +35,19 @@ SPEC.loader.exec_module(generator)
 class GameEventObserverGeneratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.catalog = generator.load_catalog(CATALOG)
-        cls.digest = hashlib.sha256(CATALOG.read_bytes()).hexdigest()
+        cls.path = make_catalog(cls, generator.source_inventory()["engine_hooks_in_skills"])
+        cls.catalog = generator.load_catalog(cls.path)
+        cls.digest = hashlib.sha256(cls.path.read_bytes()).hexdigest()
 
-    def test_catalog_has_301_unique_events_plus_player_spawn(self) -> None:
-        raw = json.loads(CATALOG.read_text(encoding="utf-8"))
+    def test_unique_events_plus_player_spawn(self) -> None:
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
         names = [event["name"] for event in self.catalog]
         ids = [event["id"] for event in raw["events"]]
 
-        self.assertEqual(raw["count"], 301)
-        self.assertEqual(len(raw["events"]), 301)
-        self.assertEqual(len(names), 302)
-        self.assertEqual(len(set(names)), 302)
-        self.assertEqual(len(set(ids)), 301)
+        self.assertEqual(raw["count"], len(raw["events"]))
+        self.assertEqual(len(names), raw["count"] + 1)
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(len(set(ids)), raw["count"])
         self.assertIn("player_death", names)
         self.assertIn("player_spawn", names)
 
@@ -96,6 +97,12 @@ class GameEventObserverGeneratorTests(unittest.TestCase):
         self.assertEqual(len(set(hook_names)), 39)
         observer_names = {event["name"] for event in self.catalog}
         self.assertLessEqual(set(hook_names), observer_names)
+        generator.check_coverage(self.catalog)
+
+    def test_missing_hook_is_reported(self) -> None:
+        incomplete = [event for event in self.catalog if event["name"] != "tank_spawn"]
+        with self.assertRaisesRegex(ValueError, "tank_spawn"):
+            generator.check_coverage(incomplete)
 
     def test_metadata_fields_are_skipped(self) -> None:
         fixture = {
@@ -122,7 +129,7 @@ class GameEventObserverGeneratorTests(unittest.TestCase):
         self.assertEqual(fixture_event["fields"], [{"key": "userid", "type": "short", "is_userid": True}])
 
     def test_duplicate_event_name_is_rejected(self) -> None:
-        raw = json.loads(CATALOG.read_text(encoding="utf-8"))
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
         duplicate = dict(raw["events"][0])
         duplicate["id"] = max(event["id"] for event in raw["events"]) + 1
         raw["events"].append(duplicate)
@@ -134,7 +141,7 @@ class GameEventObserverGeneratorTests(unittest.TestCase):
                 generator.load_catalog(path)
 
     def test_unknown_field_type_is_rejected(self) -> None:
-        raw = json.loads(CATALOG.read_text(encoding="utf-8"))
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
         event = {
             "id": max(item["id"] for item in raw["events"]) + 1,
             "name": "codex_unknown_type_fixture",

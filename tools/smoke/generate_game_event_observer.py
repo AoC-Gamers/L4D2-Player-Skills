@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a standalone, non-packaged observer from the checked-in event catalog."""
+"""Generate a standalone, non-packaged observer from an external event catalog."""
 import argparse
 import hashlib
 import json
@@ -96,12 +96,22 @@ def render(events, digest):
     return rendered.replace('@LEFT4DHOOKS_COVERAGE@', coverage)
 
 
+def check_coverage(events):
+    missing = set(source_inventory()['engine_hooks_in_skills']) - {e['name'] for e in events}
+    if missing:
+        raise ValueError('Missing Skills events: ' + ', '.join(sorted(missing)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--catalog', type=Path, default=ROOT / 'docs/l4d2_game_events.json')
+    parser.add_argument('--catalog', type=Path, required=True, help='External event catalog (JSON)')
     parser.add_argument('--output-dir', type=Path, default=ROOT / '.build/smoke/game-events')
     args = parser.parse_args()
-    events = load_catalog(args.catalog)
+    try:
+        events = load_catalog(args.catalog)
+        check_coverage(events)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(f'{args.catalog}: {exc}')
     digest = hashlib.sha256(args.catalog.read_bytes()).hexdigest()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / 'l4d2_skills_game_event_observer.sp').write_text(render(events, digest))

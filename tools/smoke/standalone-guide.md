@@ -14,8 +14,8 @@ La aceptación real de SRCDS y del issue Boomer sigue **pendiente**.
 - `tools/validate_smoke_trace.py`: validación estructural de los tres JSONL.
 - `tools/verify_standalone.py`, `SHA256SUMS`, `manifest.json`: inventario, versiones,
   procedencia y hashes. SHA256SUMS también cubre manifest; no se auto-hashea.
-- `catalog/`: los 301 eventos originales y el manifest normalizado con 302
-  nombres (añade player_spawn), cobertura de fuentes usadas por Skills.
+- `catalog/`: manifiesto con el SHA-256 del catálogo externo, los campos
+  normalizados y la cobertura de las fuentes usadas por Skills.
 - `source/`: fuentes compiladas de ambos plugins y el include público de Skills.
 - `validation/`: logs de compilación y pruebas locales; `runtime_srcds=pending`.
 - `docs/`: matriz, API e informes de la investigación. Algunas referencias de
@@ -218,10 +218,11 @@ verdad absoluta. Distinguir dato recibido, lectura de contexto y decisión de Sk
 | Ausencia/recarga de SDKHooks y bibliotecas opcionales | Inventario nuevo, flags, frames viejos descartados y falta de cobertura explícita | Pendiente |
 | Desconexión/slot, referencias expiradas y no-edict | Raw/ref/serial/generación y ausencia de reasociación falsa | Pendiente |
 
-El observador cubre 302 nombres, cinco tipos SDKHook más dos forwards globales,
-28 forwards LH y 22 consultas inventariadas; eso no representa todos los eventos
-posibles ni cada lectura interna de Skills. El JSON original omite player_spawn:
-se añade su userid como suplemento, sin inventar el resto de su schema.
+El campo `observed_names` de `catalog/catalog-manifest.json` indica cuántos
+nombres intenta registrar el observador. Si el catálogo externo omite
+`player_spawn`, el generador añade ese evento con el campo `userid`.
+El observador también cubre cinco tipos SDKHook, dos forwards globales,
+28 forwards de Left 4 DHooks y 22 consultas inventariadas.
 
 ## 8. Cerrar y restaurar únicamente los cambios propios
 
